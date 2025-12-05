@@ -3,7 +3,17 @@ const STORAGE_KEYS = {
     ROOMS: 'utp_rooms',
     COURSES: 'utp_courses',
     CONSTRAINTS: 'utp_constraints',
-    SCHEDULE: 'utp_schedule'
+    SCHEDULE: 'utp_schedule',
+    STUDENTS: 'utp_students'
+};
+
+// Inicializar estudiantes por cuatrimestre con valores por defecto
+const getDefaultStudents = () => {
+    const students = {};
+    for (let i = 1; i <= 10; i++) {
+        students[i] = 0;
+    }
+    return students;
 };
 
 export const storage = {
@@ -21,4 +31,7 @@ export const storage = {
 
     getSchedule: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.SCHEDULE) || 'null'),
     setSchedule: (data) => localStorage.setItem(STORAGE_KEYS.SCHEDULE, JSON.stringify(data)),
+
+    getStudents: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.STUDENTS) || JSON.stringify(getDefaultStudents())),
+    setStudents: (data) => localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(data)),
 };
