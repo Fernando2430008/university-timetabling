@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { storage } from '../utils/storage';
 import { Plus, Trash2, Edit2, X } from 'lucide-react';
 import AvailabilityGrid from '../components/AvailabilityGrid';
@@ -17,7 +17,7 @@ const Data = () => {
     // Form states
     const [newTeacher, setNewTeacher] = useState({ name: '', subjects: [], availability: {} });
     const [newRoom, setNewRoom] = useState({ name: '', capacity: '' });
-    const [newCourse, setNewCourse] = useState({ name: '', teacher_id: '', cuatrimestre: '', duration: '' });
+    const [newCourse, setNewCourse] = useState({ name: '', teacher_id: '', room_id: '', cuatrimestre: '', weekly_sessions: '' });
 
     // Edit states
     const [editingTeacher, setEditingTeacher] = useState(null);
@@ -31,6 +31,9 @@ const Data = () => {
 
     // Subject input state
     const [subjectInput, setSubjectInput] = useState('');
+
+    // Ref for subject input to maintain focus
+    const subjectInputRef = useRef(null);
 
     // Función para generar el siguiente ID automáticamente
     const getNextId = (items) => {
@@ -137,7 +140,7 @@ const Data = () => {
 
     const validateCourse = (course, isEdit = false) => {
         // Required fields
-        if (!course.name || !course.teacher_id || !course.cuatrimestre || !course.duration) {
+        if (!course.name || !course.teacher_id || !course.room_id || !course.cuatrimestre || !course.weekly_sessions) {
             Swal.fire({
                 icon: 'error',
                 title: 'Campos Requeridos',
@@ -157,15 +160,25 @@ const Data = () => {
             return false;
         }
 
-        // Validate duration is positive
-        const duration = parseInt(course.duration);
-        if (duration <= 0 || isNaN(duration)) {
+        // Validate weekly_sessions is positive
+        const weeklySessions = parseInt(course.weekly_sessions);
+        if (weeklySessions <= 0 || isNaN(weeklySessions)) {
             Swal.fire({
                 icon: 'error',
-                title: 'Duración Inválida',
-                text: 'La duración debe ser mayor a 0 horas'
+                title: 'Sesiones Semanales Inválidas',
+                text: 'Las sesiones por semana deben ser mayor a 0'
             });
             return false;
+        }
+
+        // Validate not more than 5 sessions per week (Mon-Fri)
+        if (weeklySessions > 5) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Muchas Sesiones',
+                text: `${weeklySessions} sesiones por semana puede ser difícil de distribuir (máx recomendado: 5)`,
+                confirmButtonText: 'Continuar de todos modos'
+            });
         }
 
         return true;
@@ -221,12 +234,13 @@ const Data = () => {
             ...newCourse,
             id: newId,
             teacher_id: parseInt(newCourse.teacher_id),
+            room_id: parseInt(newCourse.room_id),
             cuatrimestre: parseInt(newCourse.cuatrimestre),
-            duration: parseInt(newCourse.duration)
+            weekly_sessions: parseInt(newCourse.weekly_sessions)
         }];
         storage.setCourses(updated);
         setCourses(updated);
-        setNewCourse({ name: '', teacher_id: '', cuatrimestre: '', duration: '' });
+        setNewCourse({ name: '', teacher_id: '', room_id: '', cuatrimestre: '', weekly_sessions: '' });
 
         Swal.fire({
             icon: 'success',
@@ -396,8 +410,9 @@ const Data = () => {
         const updated = courses.map(c => c.id === editingCourse.id ? {
             ...editingCourse,
             teacher_id: parseInt(editingCourse.teacher_id),
+            room_id: parseInt(editingCourse.room_id),
             cuatrimestre: parseInt(editingCourse.cuatrimestre),
-            duration: parseInt(editingCourse.duration)
+            weekly_sessions: parseInt(editingCourse.weekly_sessions)
         } : c);
         storage.setCourses(updated);
         setCourses(updated);
@@ -479,16 +494,26 @@ const Data = () => {
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Materias</label>
                                 <div className="flex gap-2 mb-2">
                                     <input
+                                        ref={subjectInputRef}
                                         type="text"
                                         placeholder="Agregar materia"
                                         className="border p-2 rounded flex-1"
                                         value={subjectInput}
                                         onChange={e => setSubjectInput(e.target.value)}
-                                        onKeyPress={e => e.key === 'Enter' && (e.preventDefault(), handleAddSubject(false))}
+                                        onKeyPress={e => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleAddSubject(false);
+                                                setTimeout(() => subjectInputRef.current?.focus(), 0);
+                                            }
+                                        }}
                                     />
                                     <button
                                         type="button"
-                                        onClick={() => handleAddSubject(false)}
+                                        onClick={() => {
+                                            handleAddSubject(false);
+                                            setTimeout(() => subjectInputRef.current?.focus(), 0);
+                                        }}
                                         className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
                                     >
                                         + Materia
@@ -670,6 +695,18 @@ const Data = () => {
                             </select>
                             <select
                                 className="border p-2 rounded"
+                                value={newCourse.room_id}
+                                onChange={e => setNewCourse({ ...newCourse, room_id: e.target.value })}
+                            >
+                                <option value="">Aula</option>
+                                {rooms.map(r => (
+                                    <option key={r.id} value={r.id}>
+                                        {r.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                className="border p-2 rounded"
                                 value={newCourse.cuatrimestre}
                                 onChange={e => setNewCourse({ ...newCourse, cuatrimestre: e.target.value })}
                             >
@@ -681,8 +718,8 @@ const Data = () => {
                                 ))}
                             </select>
                             <input
-                                type="number" placeholder="Duración (hrs)" className="border p-2 rounded w-28"
-                                value={newCourse.duration} onChange={e => setNewCourse({ ...newCourse, duration: e.target.value })}
+                                type="number" placeholder="Sesiones/semana" className="border p-2 rounded w-32"
+                                value={newCourse.weekly_sessions} onChange={e => setNewCourse({ ...newCourse, weekly_sessions: e.target.value })}
                             />
                             <button onClick={handleAddCourse} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center">
                                 <Plus size={18} className="mr-2" /> Agregar
@@ -694,9 +731,10 @@ const Data = () => {
                                     <th className="pb-2">ID</th>
                                     <th className="pb-2">Materia</th>
                                     <th className="pb-2">Profesor</th>
+                                    <th className="pb-2">Aula</th>
                                     <th className="pb-2">Cuatrimestre</th>
                                     <th className="pb-2">Alumnos</th>
-                                    <th className="pb-2">Duración</th>
+                                    <th className="pb-2">Sesiones/Semana</th>
                                     <th className="pb-2">Acciones</th>
                                 </tr>
                             </thead>
@@ -706,6 +744,7 @@ const Data = () => {
                                         <td className="py-3">{c.id}</td>
                                         <td className="py-3 font-medium">{c.name}</td>
                                         <td className="py-3">{teachers.find(t => t.id === c.teacher_id)?.name || c.teacher_id}</td>
+                                        <td className="py-3">{rooms.find(r => r.id === c.room_id)?.name || 'Sin aula'}</td>
                                         <td className="py-3">
                                             <span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm">
                                                 {c.cuatrimestre}° Cuatrimestre
@@ -716,7 +755,7 @@ const Data = () => {
                                                 {students[c.cuatrimestre] || 0} alumnos
                                             </span>
                                         </td>
-                                        <td className="py-3">{`${c.duration}h`}</td>
+                                        <td className="py-3">{c.weekly_sessions || c.duration || 1} sesiones</td>
                                         <td className="py-3">
                                             <div className="flex gap-2">
                                                 <button onClick={() => handleEditCourse(c)} className="text-blue-500 hover:text-blue-700">
@@ -753,16 +792,28 @@ const Data = () => {
                             <label className="block text-sm font-medium text-gray-700 mb-2">Materias</label>
                             <div className="flex gap-2 mb-2">
                                 <input
+                                    ref={subjectInputRef}
                                     type="text"
                                     placeholder="Agregar materia"
                                     className="border p-2 rounded flex-1"
                                     value={subjectInput}
                                     onChange={e => setSubjectInput(e.target.value)}
-                                    onKeyPress={e => e.key === 'Enter' && (e.preventDefault(), handleAddSubject(true))}
+                                    onKeyPress={e => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleAddSubject(true);
+                                            // Mantener el foco después de agregar
+                                            setTimeout(() => subjectInputRef.current?.focus(), 0);
+                                        }
+                                    }}
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => handleAddSubject(true)}
+                                    onClick={() => {
+                                        handleAddSubject(true);
+                                        // Mantener el foco después de agregar
+                                        setTimeout(() => subjectInputRef.current?.focus(), 0);
+                                    }}
                                     className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
                                 >
                                     + Materia
@@ -883,6 +934,22 @@ const Data = () => {
                         </div>
 
                         <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Aula</label>
+                            <select
+                                className="border p-2 rounded w-full"
+                                value={editingCourse.room_id}
+                                onChange={e => setEditingCourse({ ...editingCourse, room_id: e.target.value })}
+                            >
+                                <option value="">Seleccionar Aula</option>
+                                {rooms.map(r => (
+                                    <option key={r.id} value={r.id}>
+                                        {r.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Cuatrimestre</label>
                             <select
                                 className="border p-2 rounded w-full"
@@ -904,12 +971,12 @@ const Data = () => {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Duración (horas)</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Sesiones por Semana</label>
                             <input
                                 type="number"
                                 className="border p-2 rounded w-full"
-                                value={editingCourse.duration}
-                                onChange={e => setEditingCourse({ ...editingCourse, duration: e.target.value })}
+                                value={editingCourse.weekly_sessions || editingCourse.duration || ''}
+                                onChange={e => setEditingCourse({ ...editingCourse, weekly_sessions: e.target.value })}
                             />
                         </div>
 

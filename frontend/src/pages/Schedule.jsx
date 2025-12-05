@@ -15,7 +15,7 @@ const Schedule = () => {
     const [teachers, setTeachers] = useState([]);
 
     // Días y horas para el horario
-    const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
     const hours = [
         '07:00 - 07:54', '07:55 - 08:49', '08:50 - 09:44', '09:45 - 10:39',
         '10:40 - 11:34', '11:10 - 12:04', '12:05 - 12:59', '13:00 - 13:54',
@@ -75,12 +75,17 @@ const Schedule = () => {
     const getCellData = (roomId, dayIndex, hourIndex) => {
         if (!schedule) return null;
 
-        const slot = dayIndex * 10 + hourIndex;
-        const item = schedule.find(s => s.room_id === roomId && s.start_slot === slot);
+        const currentSlot = dayIndex * 10 + hourIndex;
 
+        // Buscar si hay una clase asignada en este slot
+        const item = schedule.find(s => s.start_slot === currentSlot);
         if (!item) return null;
 
         const course = courses.find(c => c.id === item.course_id);
+
+        // Verificar si esta materia está asignada a esta aula
+        if (course?.room_id !== roomId) return null;
+
         const teacher = teachers.find(t => t.id === course?.teacher_id);
         const room = rooms.find(r => r.id === roomId);
 
@@ -88,7 +93,8 @@ const Schedule = () => {
             course: course?.name || `Curso ${item.course_id}`,
             teacher: teacher?.name || 'Sin profesor',
             room: room?.name || `Aula ${roomId}`,
-            students: course?.students || 0
+            students: course?.students || 0,
+            weekly_sessions: course?.weekly_sessions || course?.duration || 1
         };
     };
 

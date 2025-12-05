@@ -28,7 +28,7 @@ struct Course {
     string name;
     int teacher_id;
     int students;
-    int duration; // in slots
+    int weekly_sessions; // number of 1-hour sessions per week
 };
 
 struct Assignment {
@@ -93,7 +93,7 @@ void parse_input() {
             rooms.push_back(r);
         } else if (type == "COURSE") {
             Course c;
-            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.duration;
+            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.weekly_sessions;
             courses.push_back(c);
         } else if (type == "CONSTRAINT") {
             int t_id, slot;
@@ -120,47 +120,35 @@ bool is_valid(int course_idx, int room_id, int start_slot) {
     for(const auto& r : rooms) if(r.id == room_id) room_capacity = r.capacity;
     if (room_capacity < course.students) return false;
 
-    // Check time bounds (must fit in same day)
+    // Check time bounds (each session is 1 hour = 1 slot)
     int day = start_slot / SLOTS_PER_DAY;
-    int end_slot = start_slot + course.duration - 1;
-    int end_day = end_slot / SLOTS_PER_DAY;
-    if (day != end_day) return false;
-    if (end_slot >= TOTAL_SLOTS) return false;
+    if (start_slot >= TOTAL_SLOTS) return false;
 
     // Check conflicts
     for (const auto& assign : schedule) {
-        // Room conflict
+        // Room conflict (each session is 1 slot)
         if (assign.room_id == room_id) {
-            int assign_end = assign.start_slot + courses[assign.course_id].duration - 1; // Need to lookup course duration. 
-            // This is slow, better to store duration in assignment or map.
-            // For now, linear scan is fine for small N.
-            int current_course_duration = 0;
-             for(const auto& c : courses) if(c.id == assign.course_id) current_course_duration = c.duration;
-            
-            if (!(end_slot < assign.start_slot || start_slot > assign.start_slot + current_course_duration - 1)) {
+            if (assign.start_slot == start_slot) {
                 return false;
             }
         }
         
-        // Teacher conflict
+        // Teacher conflict (each session is 1 slot)
         int assigned_teacher = -1;
         for(const auto& c : courses) if(c.id == assign.course_id) assigned_teacher = c.teacher_id;
         
         if (assigned_teacher == course.teacher_id) {
-             int current_course_duration = 0;
-             for(const auto& c : courses) if(c.id == assign.course_id) current_course_duration = c.duration;
-             
-             if (!(end_slot < assign.start_slot || start_slot > assign.start_slot + current_course_duration - 1)) {
+            if (assign.start_slot == start_slot) {
                 return false;
             }
         }
     }
 
-    // Check Teacher Constraints
+    // Check Teacher Constraints (each session is 1 slot)
     for (const auto& t : teachers) {
         if (t.id == course.teacher_id) {
             for (int slot : t.unavailable_slots) {
-                if (slot >= start_slot && slot <= end_slot) return false;
+                if (slot == start_slot) return false;
             }
         }
     }
@@ -168,18 +156,28 @@ bool is_valid(int course_idx, int room_id, int start_slot) {
     return true;
 }
 
-bool solve(int course_idx) {
+// Track how many sessions have been assigned for each course
+map<int, int> sessions_assigned;
+
+bool solve(int course_idx, int session_num) {
+    // If all courses have all their sessions assigned, we're done
     if (course_idx == courses.size()) return true;
 
     const Course& course = courses[course_idx];
+    
+    // If this course has all its sessions assigned, move to next course
+    if (session_num >= course.weekly_sessions) {
+        return solve(course_idx + 1, 0);
+    }
 
-    // Try every room
-    for (const auto& room : rooms) {
-        // Try every time slot
-        for (int slot = 0; slot < TOTAL_SLOTS; slot++) {
+    // Try every time slot for this session
+    for (int slot = 0; slot < TOTAL_SLOTS; slot++) {
+        // Get the room assigned to this course (from frontend)
+        // For now, try all rooms since we don't have room_id in input yet
+        for (const auto& room : rooms) {
             if (is_valid(course_idx, room.id, slot)) {
                 schedule.push_back({course.id, room.id, slot});
-                if (solve(course_idx + 1)) return true;
+                if (solve(course_idx, session_num + 1)) return true;
                 schedule.pop_back();
             }
         }
@@ -203,7 +201,7 @@ void print_schedule() {
 
 int main() {
     parse_input();
-    if (solve(0)) {
+    if (solve(0, 0)) {
         print_schedule();
     } else {
         cout << "{\"error\": \"No solution found\"}" << endl;
