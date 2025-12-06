@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { storage } from '../utils/storage';
+import { TIME_SLOTS } from '../utils/initialData';
 import { Play, Loader, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -16,11 +17,7 @@ const Schedule = () => {
 
     // Días y horas para el horario
     const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-    const hours = [
-        '07:00 - 07:54', '07:55 - 08:49', '08:50 - 09:44', '09:45 - 10:39',
-        '10:40 - 11:34', '11:10 - 12:04', '12:05 - 12:59', '13:00 - 13:54',
-        '14:00 - 14:54', '15:00 - 15:54'
-    ];
+    const hours = TIME_SLOTS;
 
     useEffect(() => {
         // Load initial data
@@ -504,39 +501,48 @@ const Schedule = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {hours.map((hour, hourIndex) => (
-                                    <tr key={hourIndex} className={hourIndex % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
-                                        <td className="border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 whitespace-nowrap">
-                                            {hour}
-                                        </td>
-                                        {days.map((day, dayIndex) => {
-                                            const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
-                                            return (
-                                                <td
-                                                    key={dayIndex}
-                                                    className={`border border-gray-300 px-2 py-2 text-xs text-center ${cellData ? 'bg-blue-50' : ''
-                                                        }`}
-                                                >
-                                                    {cellData ? (
-                                                        <div className="space-y-1">
-                                                            <div className="font-semibold text-gray-800">
-                                                                {cellData.course}
-                                                            </div>
-                                                            <div className="text-gray-600">
-                                                                {cellData.teacher}
-                                                            </div>
-                                                            <div className="text-gray-400 text-xs">
-                                                                {cellData.room}
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-gray-300">-</span>
-                                                    )}
+                                {hours.map((hour, hourIndex) => {
+                                    const isBreak = hour.includes('(Receso)');
+                                    return (
+                                        <tr key={hourIndex} className={isBreak ? 'bg-gray-200' : (hourIndex % 2 === 0 ? 'bg-gray-50' : 'bg-white')}>
+                                            <td className="border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 whitespace-nowrap">
+                                                {hour}
+                                            </td>
+                                            {isBreak ? (
+                                                <td colSpan={days.length} className="border border-gray-300 px-2 py-2 text-xs text-center font-bold text-gray-500 tracking-wider">
+                                                    RECESO
                                                 </td>
-                                            );
-                                        })}
-                                    </tr>
-                                ))}
+                                            ) : (
+                                                days.map((day, dayIndex) => {
+                                                    const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
+                                                    return (
+                                                        <td
+                                                            key={dayIndex}
+                                                            className={`border border-gray-300 px-2 py-2 text-xs text-center ${cellData ? 'bg-blue-50' : ''
+                                                                }`}
+                                                        >
+                                                            {cellData ? (
+                                                                <div className="space-y-1">
+                                                                    <div className="font-semibold text-gray-800">
+                                                                        {cellData.course}
+                                                                    </div>
+                                                                    <div className="text-gray-600">
+                                                                        {cellData.teacher}
+                                                                    </div>
+                                                                    <div className="text-gray-400 text-xs">
+                                                                        {cellData.room}
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-gray-300">-</span>
+                                                            )}
+                                                        </td>
+                                                    );
+                                                })
+                                            )}
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

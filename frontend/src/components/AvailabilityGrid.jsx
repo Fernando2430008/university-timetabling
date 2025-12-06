@@ -1,7 +1,8 @@
 import React from 'react';
+import { TIME_SLOTS } from '../utils/initialData';
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-const HOURS = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
+const HOURS = TIME_SLOTS;
 
 const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
     const toggleSlot = (day, hour) => {
@@ -35,27 +36,32 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
                         </tr>
                     </thead>
                     <tbody>
-                        {HOURS.map(hour => (
-                            <tr key={hour}>
-                                <td className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600 sticky left-0 z-10">
-                                    {hour}
-                                </td>
-                                {DAYS.map(day => (
-                                    <td key={`${day}-${hour}`} className="border border-gray-300 p-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleSlot(day, hour)}
-                                            disabled={disabled}
-                                            className={`w-full h-8 transition-colors ${isSlotSelected(day, hour)
-                                                ? 'bg-green-500 hover:bg-green-600'
-                                                : 'bg-white hover:bg-gray-100'
-                                                } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-                                            title={`${day} ${hour}`}
-                                        />
+                        {HOURS.map(hour => {
+                            const isBreak = hour.includes('(Receso)');
+                            return (
+                                <tr key={hour} className={isBreak ? 'bg-gray-100' : ''}>
+                                    <td className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600 sticky left-0 z-10">
+                                        {hour}
                                     </td>
-                                ))}
-                            </tr>
-                        ))}
+                                    {DAYS.map(day => (
+                                        <td key={`${day}-${hour}`} className={`border border-gray-300 p-0 ${isBreak ? 'bg-gray-200' : ''}`}>
+                                            {!isBreak && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleSlot(day, hour)}
+                                                    disabled={disabled}
+                                                    className={`w-full h-8 transition-colors ${isSlotSelected(day, hour)
+                                                        ? 'bg-green-500 hover:bg-green-600'
+                                                        : 'bg-white hover:bg-gray-100'
+                                                        } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                                    title={`${day} ${hour}`}
+                                                />
+                                            )}
+                                        </td>
+                                    ))}
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>

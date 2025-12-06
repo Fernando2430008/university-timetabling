@@ -46,7 +46,7 @@ vector<Course> courses;
 vector<Assignment> schedule;
 
 // Constants
-const int SLOTS_PER_DAY = 10; // e.g., 8am to 6pm
+const int SLOTS_PER_DAY = 17; // 14 slots + 3 breaks
 const int DAYS = 5;
 const int TOTAL_SLOTS = SLOTS_PER_DAY * DAYS;
 
@@ -183,6 +183,10 @@ bool solve(int course_idx, int session_num) {
 
     // Try every time slot for this session
     for (int slot = 0; slot < TOTAL_SLOTS; slot++) {
+        // Skip Break Slots (indices 4, 8, 13 in each day)
+        int day_slot = slot % SLOTS_PER_DAY;
+        if (day_slot == 4 || day_slot == 8 || day_slot == 13) continue;
+
         // Get the room assigned to this course (from frontend)
         // For now, try all rooms since we don't have room_id in input yet
         for (const auto& room : rooms) {

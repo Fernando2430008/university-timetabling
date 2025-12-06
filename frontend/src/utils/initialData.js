@@ -78,26 +78,51 @@ export const INITIAL_COURSES = [
     { id: 58, name: "Estadía Ingeniería", cuatrimestre: 10, weekly_sessions: 40, teacher_id: null },
 ];
 
+export const TIME_SLOTS = [
+    "07:00 - 07:55",
+    "07:55 - 08:50",
+    "08:50 - 09:45",
+    "09:45 - 10:40",
+    "10:40 - 11:10 (Receso)", // Break
+    "11:10 - 12:05",
+    "12:05 - 13:00",
+    "13:00 - 13:55",
+    "13:55 - 14:00 (Receso)", // Break
+    "14:00 - 14:55",
+    "14:55 - 15:50",
+    "15:50 - 16:45",
+    "16:45 - 17:40",
+    "17:40 - 18:00 (Receso)", // Break
+    "18:00 - 18:55",
+    "18:55 - 19:50",
+    "19:50 - 20:45"
+];
+
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 
-// Helper to generate availability
-const getAvailability = (startHour, endHour) => {
+// Helper to generate availability based on slot indices
+const getAvailability = (startSlotIndex, endSlotIndex) => {
     const availability = {};
     DAYS.forEach(day => {
         availability[day] = {};
-        for (let h = startHour; h < endHour; h++) {
-            const hourStr = h.toString().padStart(2, '0') + ':00';
-            availability[day][hourStr] = true;
+        for (let i = startSlotIndex; i < endSlotIndex; i++) {
+            if (TIME_SLOTS[i]) {
+                availability[day][TIME_SLOTS[i]] = true;
+            }
         }
     });
     return availability;
 };
 
-// Horarios
-const HORARIO_MATUTINO = getAvailability(7, 15); // 07:00 - 15:00
-const HORARIO_INTERMEDIO = getAvailability(9, 17); // 09:00 - 17:00
-const HORARIO_APOYO_MATUTINO = getAvailability(7, 12); // 07:00 - 12:00
-const HORARIO_APOYO_VESPERTINO = getAvailability(12, 17); // 12:00 - 17:00
+// Horarios Predefinidos
+// Matutino: first 7 slots (approx 7am - 2pm)
+const HORARIO_MATUTINO = getAvailability(0, 7);
+// Intermedio: middle slots (approx 9am - 5pm) -> slots 2 to 10
+const HORARIO_INTERMEDIO = getAvailability(2, 10);
+// Apoyo Matutino: first 5 slots
+const HORARIO_APOYO_MATUTINO = getAvailability(0, 5);
+// Apoyo Vespertino: last 5 slots
+const HORARIO_APOYO_VESPERTINO = getAvailability(7, 12); // changed to reasonable range afternoon
 
 export const INITIAL_TEACHERS = [
     // PTCs
