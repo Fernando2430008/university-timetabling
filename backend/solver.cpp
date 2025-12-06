@@ -21,6 +21,7 @@ struct Room {
     int id;
     string name;
     int capacity;
+    int group_id; // Added group_id (Quarter)
 };
 
 struct Course {
@@ -29,6 +30,7 @@ struct Course {
     int teacher_id;
     int students;
     int weekly_sessions; // number of 1-hour sessions per week
+    int group_id; // Added group_id (Quarter)
 };
 
 struct Assignment {
@@ -89,11 +91,11 @@ void parse_input() {
             teachers.push_back(t);
         } else if (type == "ROOM") {
             Room r;
-            cin >> r.id >> r.name >> r.capacity;
+            cin >> r.id >> r.name >> r.capacity >> r.group_id;
             rooms.push_back(r);
         } else if (type == "COURSE") {
             Course c;
-            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.weekly_sessions;
+            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.weekly_sessions >> c.group_id;
             courses.push_back(c);
         } else if (type == "CONSTRAINT") {
             int t_id, slot;
@@ -117,8 +119,17 @@ bool is_valid(int course_idx, int room_id, int start_slot) {
     
     // Check room capacity
     int room_capacity = 0;
-    for(const auto& r : rooms) if(r.id == room_id) room_capacity = r.capacity;
+    int room_group_id = -1;
+    for(const auto& r : rooms) {
+        if(r.id == room_id) {
+            room_capacity = r.capacity;
+            room_group_id = r.group_id;
+        }
+    }
     if (room_capacity < course.students) return false;
+
+    // Check Group/Quarter Match
+    if (course.group_id != room_group_id) return false;
 
     // Check time bounds (each session is 1 hour = 1 slot)
     int day = start_slot / SLOTS_PER_DAY;

@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { storage } from '../utils/storage';
-import { Plus, Trash2, Edit2, X } from 'lucide-react';
+import { INITIAL_COURSES, INITIAL_TEACHERS } from '../utils/initialData';
+import { Plus, Trash2, Edit2, X, RefreshCw } from 'lucide-react';
 import AvailabilityGrid from '../components/AvailabilityGrid';
 import Swal from 'sweetalert2';
 
 const Data = () => {
     const [activeTab, setActiveTab] = useState('teachers');
     const [teachers, setTeachers] = useState([]);
-    const [rooms, setRooms] = useState([]);
     const [courses, setCourses] = useState([]);
     const [students, setStudents] = useState({});
 
@@ -15,19 +15,17 @@ const Data = () => {
     const cuatrimestres = Array.from({ length: 10 }, (_, i) => i + 1);
 
     // Form states
-    const [newTeacher, setNewTeacher] = useState({ name: '', subjects: [], availability: {} });
-    const [newRoom, setNewRoom] = useState({ name: '', capacity: '' });
-    const [newCourse, setNewCourse] = useState({ name: '', teacher_id: '', room_id: '', cuatrimestre: '', weekly_sessions: '' });
+    const [newTeacher, setNewTeacher] = useState({ name: '', assignedCourses: [], availability: {} });
+    const [newCourse, setNewCourse] = useState({ name: '', cuatrimestre: '', weekly_sessions: '', teacher_id: null });
 
     // Edit states
     const [editingTeacher, setEditingTeacher] = useState(null);
-    const [editingRoom, setEditingRoom] = useState(null);
     const [editingCourse, setEditingCourse] = useState(null);
 
     // Modal visibility states
     const [showTeacherModal, setShowTeacherModal] = useState(false);
-    const [showRoomModal, setShowRoomModal] = useState(false);
     const [showCourseModal, setShowCourseModal] = useState(false);
+    const [showAvailability, setShowAvailability] = useState(false);
 
     // Subject input state
     const [subjectInput, setSubjectInput] = useState('');
@@ -48,7 +46,6 @@ const Data = () => {
 
     const refreshData = () => {
         setTeachers(storage.getTeachers());
-        setRooms(storage.getRooms());
         setCourses(storage.getCourses());
         setStudents(storage.getStudents());
     };
@@ -82,16 +79,6 @@ const Data = () => {
                 icon: 'error',
                 title: 'Nombre Duplicado',
                 text: `Ya existe un profesor con el nombre "${teacher.name}"`
-            });
-            return false;
-        }
-
-        // Validate at least one subject
-        if (!teacher.subjects || teacher.subjects.length === 0) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Sin Materias',
-                text: 'Debes agregar al menos una materia al profesor'
             });
             return false;
         }
@@ -140,7 +127,7 @@ const Data = () => {
 
     const validateCourse = (course, isEdit = false) => {
         // Required fields
-        if (!course.name || !course.teacher_id || !course.room_id || !course.cuatrimestre || !course.weekly_sessions) {
+        if (!course.name || !course.cuatrimestre || !course.weekly_sessions) {
             Swal.fire({
                 icon: 'error',
                 title: 'Campos Requeridos',
@@ -188,16 +175,28 @@ const Data = () => {
         if (!validateTeacher(newTeacher, false)) return;
 
         const newId = getNextId(teachers);
-        const updated = [...teachers, {
+        const teacher = {
             ...newTeacher,
             id: newId,
-            subjects: newTeacher.subjects || [],
             availability: newTeacher.availability || {}
-        }];
-        storage.setTeachers(updated);
-        setTeachers(updated);
-        setNewTeacher({ name: '', subjects: [], availability: {} });
-        setSubjectInput('');
+        };
+
+        // Update courses with new teacher assignment
+        const updatedCourses = courses.map(c => {
+            if (newTeacher.assignedCourses.includes(c.id)) {
+                return { ...c, teacher_id: newId };
+            }
+            return c;
+        });
+
+        const updatedTeachers = [...teachers, teacher];
+
+        storage.setTeachers(updatedTeachers);
+        setTeachers(updatedTeachers);
+        storage.setCourses(updatedCourses);
+        setCourses(updatedCourses);
+
+        setNewTeacher({ name: '', assignedCourses: [], availability: {} });
 
         Swal.fire({
             icon: 'success',
@@ -208,23 +207,6 @@ const Data = () => {
         });
     };
 
-    const handleAddRoom = () => {
-        if (!validateRoom(newRoom, false)) return;
-
-        const newId = getNextId(rooms);
-        const updated = [...rooms, { ...newRoom, id: newId, capacity: parseInt(newRoom.capacity) }];
-        storage.setRooms(updated);
-        setRooms(updated);
-        setNewRoom({ name: '', capacity: '' });
-
-        Swal.fire({
-            icon: 'success',
-            title: '¡Aula Agregada!',
-            text: `El aula "${newRoom.name}" ha sido agregada exitosamente`,
-            timer: 2000,
-            showConfirmButton: false
-        });
-    };
 
     const handleAddCourse = () => {
         if (!validateCourse(newCourse, false)) return;
@@ -233,14 +215,13 @@ const Data = () => {
         const updated = [...courses, {
             ...newCourse,
             id: newId,
-            teacher_id: parseInt(newCourse.teacher_id),
-            room_id: parseInt(newCourse.room_id),
             cuatrimestre: parseInt(newCourse.cuatrimestre),
-            weekly_sessions: parseInt(newCourse.weekly_sessions)
+            weekly_sessions: parseInt(newCourse.weekly_sessions),
+            teacher_id: null // Initially no teacher assigned
         }];
         storage.setCourses(updated);
         setCourses(updated);
-        setNewCourse({ name: '', teacher_id: '', room_id: '', cuatrimestre: '', weekly_sessions: '' });
+        setNewCourse({ name: '', cuatrimestre: '', weekly_sessions: '', teacher_id: null });
 
         Swal.fire({
             icon: 'success',
@@ -298,9 +279,6 @@ const Data = () => {
             storage.setTeachers(updated);
             setTeachers(updated);
         } else if (type === 'rooms') {
-            const updated = rooms.filter(r => r.id !== id);
-            storage.setRooms(updated);
-            setRooms(updated);
         } else if (type === 'courses') {
             const updated = courses.filter(c => c.id !== id);
             storage.setCourses(updated);
@@ -316,52 +294,49 @@ const Data = () => {
         });
     };
 
-    // Subject management helpers
-    const handleAddSubject = (isEditing = false) => {
-        const trimmedSubject = subjectInput.trim();
-        if (!trimmedSubject) return;
-
-        if (isEditing && editingTeacher) {
-            const subjects = editingTeacher.subjects || [];
-            if (!subjects.includes(trimmedSubject)) {
-                setEditingTeacher({ ...editingTeacher, subjects: [...subjects, trimmedSubject] });
-            }
-        } else {
-            const subjects = newTeacher.subjects || [];
-            if (!subjects.includes(trimmedSubject)) {
-                setNewTeacher({ ...newTeacher, subjects: [...subjects, trimmedSubject] });
-            }
-        }
-        setSubjectInput('');
-    };
-
-    const handleRemoveSubject = (subject, isEditing = false) => {
-        if (isEditing && editingTeacher) {
-            const subjects = (editingTeacher.subjects || []).filter(s => s !== subject);
-            setEditingTeacher({ ...editingTeacher, subjects });
-        } else {
-            const subjects = (newTeacher.subjects || []).filter(s => s !== subject);
-            setNewTeacher({ ...newTeacher, subjects });
-        }
-    };
-
     // Edit handlers for teachers
     const handleEditTeacher = (teacher) => {
+        // Find courses currently assigned to this teacher
+        const assignedCourseIds = courses
+            .filter(c => c.teacher_id === teacher.id)
+            .map(c => c.id);
+
         setEditingTeacher({
             ...teacher,
-            subjects: teacher.subjects || [],
+            assignedCourses: assignedCourseIds,
             availability: teacher.availability || {}
         });
-        setSubjectInput('');
         setShowTeacherModal(true);
     };
 
     const handleSaveTeacher = () => {
         if (!validateTeacher(editingTeacher, true)) return;
 
-        const updated = teachers.map(t => t.id === editingTeacher.id ? editingTeacher : t);
-        storage.setTeachers(updated);
-        setTeachers(updated);
+        // Update teacher
+        const updatedTeachers = teachers.map(t => t.id === editingTeacher.id ? {
+            ...editingTeacher,
+            // Remove assignedCourses from the teacher object itself as it's derived
+            assignedCourses: undefined
+        } : t);
+
+        // Update courses
+        const updatedCourses = courses.map(c => {
+            // If course is in the new assigned list -> assign to this teacher
+            if (editingTeacher.assignedCourses.includes(c.id)) {
+                return { ...c, teacher_id: editingTeacher.id };
+            }
+            // If course WAS assigned to this teacher but is NOT anymore -> unassign
+            if (c.teacher_id === editingTeacher.id && !editingTeacher.assignedCourses.includes(c.id)) {
+                return { ...c, teacher_id: null };
+            }
+            return c;
+        });
+
+        storage.setTeachers(updatedTeachers);
+        setTeachers(updatedTeachers);
+        storage.setCourses(updatedCourses);
+        setCourses(updatedCourses);
+
         setEditingTeacher(null);
         setShowTeacherModal(false);
 
@@ -374,29 +349,6 @@ const Data = () => {
         });
     };
 
-    // Edit handlers for rooms
-    const handleEditRoom = (room) => {
-        setEditingRoom({ ...room });
-        setShowRoomModal(true);
-    };
-
-    const handleSaveRoom = () => {
-        if (!validateRoom(editingRoom, true)) return;
-
-        const updated = rooms.map(r => r.id === editingRoom.id ? { ...editingRoom, capacity: parseInt(editingRoom.capacity) } : r);
-        storage.setRooms(updated);
-        setRooms(updated);
-        setEditingRoom(null);
-        setShowRoomModal(false);
-
-        Swal.fire({
-            icon: 'success',
-            title: '¡Aula Actualizada!',
-            text: 'Los cambios han sido guardados exitosamente',
-            timer: 2000,
-            showConfirmButton: false
-        });
-    };
 
     // Edit handlers for courses
     const handleEditCourse = (course) => {
@@ -430,40 +382,94 @@ const Data = () => {
 
     const handleCancelEdit = () => {
         setEditingTeacher(null);
-        setEditingRoom(null);
         setEditingCourse(null);
         setShowTeacherModal(false);
-        setShowRoomModal(false);
         setShowCourseModal(false);
         setSubjectInput('');
     };
 
-    // Componente Modal reutilizable
-    const Modal = ({ isOpen, onClose, title, children }) => {
-        if (!isOpen) return null;
-        return (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-                    <div className="flex items-center justify-between p-4 border-b">
-                        <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
-                        <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
-                            <X size={24} />
-                        </button>
-                    </div>
-                    <div className="p-6">
-                        {children}
-                    </div>
-                </div>
-            </div>
-        );
+    const handleResetCourses = async () => {
+        const result = await Swal.fire({
+            title: '¿Cargar materias predefinidas?',
+            text: 'Esto reemplazará todas las materias actuales con las materias predefinidas del plan de estudios.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Sí, cargar',
+            cancelButtonText: 'Cancelar'
+        });
+
+        if (!result.isConfirmed) return;
+
+        // Reset courses to initial data
+        storage.setCourses(INITIAL_COURSES);
+        setCourses(INITIAL_COURSES);
+
+        // Also need to update teachers to remove course assignments
+        const updatedTeachers = teachers.map(t => ({
+            ...t,
+            assignedCourses: []
+        }));
+        storage.setTeachers(updatedTeachers);
+        setTeachers(updatedTeachers);
+
+        Swal.fire({
+            icon: 'success',
+            title: '¡Materias Cargadas!',
+            text: 'Se han cargado las materias predefinidas del plan de estudios',
+            timer: 2000,
+            showConfirmButton: false
+        });
     };
+
+    const handleResetTeachers = async () => {
+        const result = await Swal.fire({
+            title: '¿Cargar profesores predefinidos?',
+            text: 'Esto reemplazará todos los profesores actuales con los profesores predefinidos.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Sí, cargar',
+            cancelButtonText: 'Cancelar'
+        });
+
+        if (!result.isConfirmed) return;
+
+        // Reset teachers to initial data
+        storage.setTeachers(INITIAL_TEACHERS);
+        setTeachers(INITIAL_TEACHERS);
+
+        // Update courses with teacher assignments from initial teachers
+        const updatedCourses = courses.map(course => {
+            const assignedTeacher = INITIAL_TEACHERS.find(t => 
+                t.assignedCourses && t.assignedCourses.includes(course.id)
+            );
+            return {
+                ...course,
+                teacher_id: assignedTeacher ? assignedTeacher.id : null
+            };
+        });
+        storage.setCourses(updatedCourses);
+        setCourses(updatedCourses);
+
+        Swal.fire({
+            icon: 'success',
+            title: '¡Profesores Cargados!',
+            text: 'Se han cargado los profesores predefinidos',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    };
+
 
     return (
         <div className="p-8">
             <h2 className="text-2xl font-bold text-gray-800 mb-6">Gestión de Datos</h2>
 
             <div className="flex space-x-4 mb-6 border-b">
-                {['teachers', 'courses', 'rooms', 'students'].map(tab => (
+                {['teachers', 'courses', 'students'].map(tab => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -487,63 +493,68 @@ const Data = () => {
                                     type="text" placeholder="Nombre" className="border p-2 rounded flex-1"
                                     value={newTeacher.name} onChange={e => setNewTeacher({ ...newTeacher, name: e.target.value })}
                                 />
+                                <button onClick={handleAddTeacher} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center hover:bg-blue-600">
+                                    <Plus size={18} className="mr-2" /> Agregar
+                                </button>
+                                <button
+                                    onClick={handleResetTeachers}
+                                    className="bg-gray-500 text-white px-4 py-2 rounded flex items-center hover:bg-gray-600"
+                                    title="Cargar profesores predefinidos"
+                                >
+                                    <RefreshCw size={18} className="mr-2" /> Predefinidos
+                                </button>
                             </div>
 
                             {/* Subjects Input */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Materias</label>
-                                <div className="flex gap-2 mb-2">
-                                    <input
-                                        ref={subjectInputRef}
-                                        type="text"
-                                        placeholder="Agregar materia"
-                                        className="border p-2 rounded flex-1"
-                                        value={subjectInput}
-                                        onChange={e => setSubjectInput(e.target.value)}
-                                        onKeyPress={e => {
-                                            if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                handleAddSubject(false);
-                                                setTimeout(() => subjectInputRef.current?.focus(), 0);
-                                            }
-                                        }}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            handleAddSubject(false);
-                                            setTimeout(() => subjectInputRef.current?.focus(), 0);
-                                        }}
-                                        className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
-                                    >
-                                        + Materia
-                                    </button>
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                    {(newTeacher.subjects || []).map((subject, idx) => (
-                                        <span key={idx} className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm flex items-center gap-2">
-                                            {subject}
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRemoveSubject(subject, false)}
-                                                className="text-blue-600 hover:text-blue-800 font-bold"
-                                            >
-                                                ×
-                                            </button>
-                                        </span>
-                                    ))}
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Materias Asignadas</label>
+                                <div className="border rounded-lg p-3 max-h-48 overflow-y-auto bg-gray-50">
+                                    {Array.isArray(courses) && courses.filter(c => !c.teacher_id).length === 0 ? (
+                                        <p className="text-gray-500 text-sm italic">No hay materias disponibles para asignar.</p>
+                                    ) : (
+                                        Array.isArray(courses) && courses.filter(c => !c.teacher_id).map(course => (
+                                            <div key={course.id} className="flex items-center mb-2 last:mb-0">
+                                                <input
+                                                    type="checkbox"
+                                                    id={`new-course-${course.id}`}
+                                                    checked={newTeacher.assignedCourses?.includes(course.id)}
+                                                    onChange={(e) => {
+                                                        const current = newTeacher.assignedCourses || [];
+                                                        if (e.target.checked) {
+                                                            setNewTeacher({ ...newTeacher, assignedCourses: [...current, course.id] });
+                                                        } else {
+                                                            setNewTeacher({ ...newTeacher, assignedCourses: current.filter(id => id !== course.id) });
+                                                        }
+                                                    }}
+                                                    className="mr-2 h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                                />
+                                                <label htmlFor={`new-course-${course.id}`} className="text-sm text-gray-700 cursor-pointer select-none">
+                                                    {course.name} <span className="text-gray-400 text-xs">({course.cuatrimestre}° C)</span>
+                                                </label>
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                             </div>
 
                             {/* Availability Grid */}
-                            <AvailabilityGrid
-                                availability={newTeacher.availability}
-                                onChange={(availability) => setNewTeacher({ ...newTeacher, availability })}
-                            />
-
-                            <button onClick={handleAddTeacher} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center hover:bg-blue-600">
-                                <Plus size={18} className="mr-2" /> Agregar Profesor
-                            </button>
+                            <div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAvailability(!showAvailability)}
+                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium flex items-center"
+                                >
+                                    {showAvailability ? 'Ocultar Disponibilidad' : 'Configurar Disponibilidad'}
+                                </button>
+                                {showAvailability && (
+                                    <div className="mt-2">
+                                        <AvailabilityGrid
+                                            availability={newTeacher.availability}
+                                            onChange={(availability) => setNewTeacher({ ...newTeacher, availability })}
+                                        />
+                                    </div>
+                                )}
+                            </div>
                         </div>
                         <table className="w-full">
                             <thead>
@@ -562,11 +573,15 @@ const Data = () => {
                                         <td className="py-3">{t.name}</td>
                                         <td className="py-3">
                                             <div className="flex flex-wrap gap-1">
-                                                {(t.subjects || []).map((subject, idx) => (
-                                                    <span key={idx} className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
-                                                        {subject}
-                                                    </span>
-                                                ))}
+                                                {Array.isArray(courses) && courses.filter(c => c.teacher_id === t.id).length > 0 ? (
+                                                    courses.filter(c => c.teacher_id === t.id).map(course => (
+                                                        <span key={course.id} className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
+                                                            {course.name}
+                                                        </span>
+                                                    ))
+                                                ) : (
+                                                    <span className="text-gray-400 text-xs italic">Sin materias asignadas</span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="py-3">
@@ -595,52 +610,6 @@ const Data = () => {
                     </div>
                 )}
 
-                {activeTab === 'rooms' && (
-                    <div>
-                        <div className="flex gap-4 mb-6">
-                            <input
-                                type="text" placeholder="Nombre" className="border p-2 rounded flex-1"
-                                value={newRoom.name} onChange={e => setNewRoom({ ...newRoom, name: e.target.value })}
-                            />
-                            <input
-                                type="number" placeholder="Capacidad" className="border p-2 rounded w-32"
-                                value={newRoom.capacity} onChange={e => setNewRoom({ ...newRoom, capacity: e.target.value })}
-                            />
-                            <button onClick={handleAddRoom} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center">
-                                <Plus size={18} className="mr-2" /> Agregar
-                            </button>
-                        </div>
-                        <table className="w-full">
-                            <thead>
-                                <tr className="text-left text-gray-500 border-b">
-                                    <th className="pb-2">ID</th>
-                                    <th className="pb-2">Nombre</th>
-                                    <th className="pb-2">Capacidad</th>
-                                    <th className="pb-2">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rooms.map(r => (
-                                    <tr key={r.id} className="border-b last:border-0">
-                                        <td className="py-3">{r.id}</td>
-                                        <td className="py-3">{r.name}</td>
-                                        <td className="py-3">{r.capacity}</td>
-                                        <td className="py-3">
-                                            <div className="flex gap-2">
-                                                <button onClick={() => handleEditRoom(r)} className="text-blue-500 hover:text-blue-700">
-                                                    <Edit2 size={18} />
-                                                </button>
-                                                <button onClick={() => handleDelete('rooms', r.id)} className="text-red-500 hover:text-red-700">
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
 
                 {activeTab === 'students' && (
                     <div>
@@ -683,30 +652,6 @@ const Data = () => {
                             />
                             <select
                                 className="border p-2 rounded"
-                                value={newCourse.teacher_id}
-                                onChange={e => handleTeacherSelect(e.target.value, false)}
-                            >
-                                <option value="">Profesor</option>
-                                {teachers.map(t => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                className="border p-2 rounded"
-                                value={newCourse.room_id}
-                                onChange={e => setNewCourse({ ...newCourse, room_id: e.target.value })}
-                            >
-                                <option value="">Aula</option>
-                                {rooms.map(r => (
-                                    <option key={r.id} value={r.id}>
-                                        {r.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <select
-                                className="border p-2 rounded"
                                 value={newCourse.cuatrimestre}
                                 onChange={e => setNewCourse({ ...newCourse, cuatrimestre: e.target.value })}
                             >
@@ -724,35 +669,32 @@ const Data = () => {
                             <button onClick={handleAddCourse} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center">
                                 <Plus size={18} className="mr-2" /> Agregar
                             </button>
+                            <button
+                                onClick={handleResetCourses}
+                                className="bg-gray-500 text-white px-4 py-2 rounded flex items-center hover:bg-gray-600"
+                                title="Cargar materias predefinidas"
+                            >
+                                <RefreshCw size={18} className="mr-2" /> Predefinidas
+                            </button>
                         </div>
                         <table className="w-full">
                             <thead>
                                 <tr className="text-left text-gray-500 border-b">
                                     <th className="pb-2">ID</th>
                                     <th className="pb-2">Materia</th>
-                                    <th className="pb-2">Profesor</th>
-                                    <th className="pb-2">Aula</th>
                                     <th className="pb-2">Cuatrimestre</th>
-                                    <th className="pb-2">Alumnos</th>
                                     <th className="pb-2">Sesiones/Semana</th>
                                     <th className="pb-2">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {courses.map(c => (
+                                {Array.isArray(courses) && courses.map(c => (
                                     <tr key={c.id} className="border-b last:border-0">
                                         <td className="py-3">{c.id}</td>
                                         <td className="py-3 font-medium">{c.name}</td>
-                                        <td className="py-3">{teachers.find(t => t.id === c.teacher_id)?.name || c.teacher_id}</td>
-                                        <td className="py-3">{rooms.find(r => r.id === c.room_id)?.name || 'Sin aula'}</td>
                                         <td className="py-3">
                                             <span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm">
                                                 {c.cuatrimestre}° Cuatrimestre
-                                            </span>
-                                        </td>
-                                        <td className="py-3">
-                                            <span className="text-gray-600">
-                                                {students[c.cuatrimestre] || 0} alumnos
                                             </span>
                                         </td>
                                         <td className="py-3">{c.weekly_sessions || c.duration || 1} sesiones</td>
@@ -790,48 +732,32 @@ const Data = () => {
 
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">Materias</label>
-                            <div className="flex gap-2 mb-2">
-                                <input
-                                    ref={subjectInputRef}
-                                    type="text"
-                                    placeholder="Agregar materia"
-                                    className="border p-2 rounded flex-1"
-                                    value={subjectInput}
-                                    onChange={e => setSubjectInput(e.target.value)}
-                                    onKeyPress={e => {
-                                        if (e.key === 'Enter') {
-                                            e.preventDefault();
-                                            handleAddSubject(true);
-                                            // Mantener el foco después de agregar
-                                            setTimeout(() => subjectInputRef.current?.focus(), 0);
-                                        }
-                                    }}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        handleAddSubject(true);
-                                        // Mantener el foco después de agregar
-                                        setTimeout(() => subjectInputRef.current?.focus(), 0);
-                                    }}
-                                    className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
-                                >
-                                    + Materia
-                                </button>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                {(editingTeacher.subjects || []).map((subject, idx) => (
-                                    <span key={idx} className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm flex items-center gap-2">
-                                        {subject}
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveSubject(subject, true)}
-                                            className="text-blue-600 hover:text-blue-800 font-bold"
-                                        >
-                                            ×
-                                        </button>
-                                    </span>
-                                ))}
+                            <div className="border rounded-lg p-3 max-h-48 overflow-y-auto bg-gray-50">
+                                {Array.isArray(courses) && courses.filter(c => !c.teacher_id || c.teacher_id === editingTeacher.id).length === 0 ? (
+                                    <p className="text-gray-500 text-sm italic">No hay materias disponibles para asignar.</p>
+                                ) : (
+                                    Array.isArray(courses) && courses.filter(c => !c.teacher_id || c.teacher_id === editingTeacher.id).map(course => (
+                                        <div key={course.id} className="flex items-center mb-2 last:mb-0">
+                                            <input
+                                                type="checkbox"
+                                                id={`edit-course-${course.id}`}
+                                                checked={editingTeacher.assignedCourses?.includes(course.id)}
+                                                onChange={(e) => {
+                                                    const current = editingTeacher.assignedCourses || [];
+                                                    if (e.target.checked) {
+                                                        setEditingTeacher({ ...editingTeacher, assignedCourses: [...current, course.id] });
+                                                    } else {
+                                                        setEditingTeacher({ ...editingTeacher, assignedCourses: current.filter(id => id !== course.id) });
+                                                    }
+                                                }}
+                                                className="mr-2 h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                            />
+                                            <label htmlFor={`edit-course-${course.id}`} className="text-sm text-gray-700 cursor-pointer select-none">
+                                                {course.name} <span className="text-gray-400 text-xs">({course.cuatrimestre}° C)</span>
+                                            </label>
+                                        </div>
+                                    ))
+                                )}
                             </div>
                         </div>
 
@@ -861,47 +787,6 @@ const Data = () => {
                 )}
             </Modal>
 
-            {/* Modal de Edición de Aula */}
-            <Modal isOpen={showRoomModal} onClose={handleCancelEdit} title="Editar Aula">
-                {editingRoom && (
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-                            <input
-                                type="text"
-                                className="border p-2 rounded w-full"
-                                value={editingRoom.name}
-                                onChange={e => setEditingRoom({ ...editingRoom, name: e.target.value })}
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Capacidad</label>
-                            <input
-                                type="number"
-                                className="border p-2 rounded w-full"
-                                value={editingRoom.capacity}
-                                onChange={e => setEditingRoom({ ...editingRoom, capacity: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="flex gap-3 pt-4 border-t">
-                            <button
-                                onClick={handleSaveRoom}
-                                className="bg-blue-500 text-white px-6 py-2 rounded hover:bg-blue-600 flex-1"
-                            >
-                                Guardar Cambios
-                            </button>
-                            <button
-                                onClick={handleCancelEdit}
-                                className="bg-gray-300 text-gray-700 px-6 py-2 rounded hover:bg-gray-400"
-                            >
-                                Cancelar
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </Modal>
 
             {/* Modal de Edición de Materia */}
             <Modal isOpen={showCourseModal} onClose={handleCancelEdit} title="Editar Materia">
@@ -917,37 +802,6 @@ const Data = () => {
                             />
                         </div>
 
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Profesor</label>
-                            <select
-                                className="border p-2 rounded w-full"
-                                value={editingCourse.teacher_id}
-                                onChange={e => handleTeacherSelect(e.target.value, true)}
-                            >
-                                <option value="">Seleccionar Profesor</option>
-                                {teachers.map(t => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Aula</label>
-                            <select
-                                className="border p-2 rounded w-full"
-                                value={editingCourse.room_id}
-                                onChange={e => setEditingCourse({ ...editingCourse, room_id: e.target.value })}
-                            >
-                                <option value="">Seleccionar Aula</option>
-                                {rooms.map(r => (
-                                    <option key={r.id} value={r.id}>
-                                        {r.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
 
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Cuatrimestre</label>
@@ -997,6 +851,26 @@ const Data = () => {
                     </div>
                 )}
             </Modal>
+        </div>
+    );
+};
+
+// Componente Modal reutilizable
+const Modal = ({ isOpen, onClose, title, children }) => {
+    if (!isOpen) return null;
+    return (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between p-4 border-b">
+                    <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
+                    <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+                        <X size={24} />
+                    </button>
+                </div>
+                <div className="p-6">
+                    {children}
+                </div>
+            </div>
         </div>
     );
 };

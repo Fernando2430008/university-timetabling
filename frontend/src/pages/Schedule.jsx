@@ -10,7 +10,7 @@ const Schedule = () => {
     const [schedule, setSchedule] = useState(storage.getSchedule());
     const [error, setError] = useState(null);
     const [selectedRoom, setSelectedRoom] = useState(null);
-    const [rooms, setRooms] = useState([]);
+    const [rooms, setRooms] = useState([]); // This will now hold "Virtual Rooms" (Quarter-Room)
     const [courses, setCourses] = useState([]);
     const [teachers, setTeachers] = useState([]);
 
@@ -23,9 +23,19 @@ const Schedule = () => {
     ];
 
     useEffect(() => {
-        setRooms(storage.getRooms());
+        // Load initial data
         setCourses(storage.getCourses());
         setTeachers(storage.getTeachers());
+
+        // Try to load "Schedule Rooms" (Virtual Rooms) first
+        const savedScheduleRooms = storage.getScheduleRooms();
+        if (savedScheduleRooms && savedScheduleRooms.length > 0) {
+            setRooms(savedScheduleRooms);
+        } else {
+            // Fallback to physical rooms if no schedule generated yet (though logic changes this)
+            setRooms(storage.getRooms());
+        }
+
         const savedSchedule = storage.getSchedule();
         if (savedSchedule) {
             setSchedule(savedSchedule);
@@ -38,18 +48,80 @@ const Schedule = () => {
         }
     }, [rooms]);
 
+    // Helper to allocate rooms to quarters based on student count
+    const allocateRooms = (physicalRooms, studentsByQuarter) => {
+        const virtualRooms = [];
+        const usedRoomIds = new Set();
+
+        // Sort physical rooms by capacity (ascending) to fit smaller groups first? 
+        // Or descending to fit largest? 
+        // Let's just use them as they come or maybe sort by capacity descending to ensure big groups fit.
+        // Actually, we want to optimize. But for now, let's just use a greedy approach.
+        const sortedPhysicalRooms = [...physicalRooms].sort((a, b) => b.capacity - a.capacity);
+
+        for (let q = 1; q <= 10; q++) {
+            const studentCount = studentsByQuarter[q] || 0;
+            if (studentCount === 0) continue;
+
+            let currentCapacity = 0;
+            let assignedRooms = [];
+
+            // Find rooms for this quarter
+            for (const room of sortedPhysicalRooms) {
+                if (usedRoomIds.has(room.id)) continue;
+
+                // Add room
+                assignedRooms.push(room);
+                usedRoomIds.add(room.id);
+                currentCapacity += room.capacity;
+
+                if (currentCapacity >= studentCount) break;
+            }
+
+            if (currentCapacity < studentCount) {
+                throw new Error(`Espacio insuficiente en cuatrimestre ${q}. Se requieren ${studentCount} lugares, pero solo hay ${currentCapacity} disponibles.`);
+            }
+
+            // Create Virtual Rooms
+            assignedRooms.forEach((room, index) => {
+                virtualRooms.push({
+                    id: 1000 + (q * 100) + index + 1, // Unique ID: 1101, 1102...
+                    name: `${q}-${index + 1}`, // "1-1", "1-2"
+                    capacity: room.capacity,
+                    original_room_id: room.id,
+                    group_id: q // Quarter
+                });
+            });
+        }
+
+        return virtualRooms;
+    };
+
     const generateSchedule = async () => {
         setLoading(true);
         setError(null);
 
-        const data = {
-            teachers: storage.getTeachers(),
-            rooms: storage.getRooms(),
-            courses: storage.getCourses(),
-            constraints: storage.getConstraints()
-        };
-
         try {
+            const physicalRooms = storage.getRooms();
+            const studentsByQuarter = storage.getStudents();
+            const allCourses = storage.getCourses();
+
+            // 1. Allocate Rooms
+            const virtualRooms = allocateRooms(physicalRooms, studentsByQuarter);
+
+            // 2. Prepare data for backend
+            // Map courses to include group_id (cuatrimestre)
+            // And ensure we send the VIRTUAL rooms to the backend
+            const data = {
+                teachers: storage.getTeachers(),
+                rooms: virtualRooms, // Send virtual rooms
+                courses: allCourses.map(c => ({
+                    ...c,
+                    group_id: parseInt(c.cuatrimestre) // Ensure group_id is sent
+                })),
+                constraints: storage.getConstraints()
+            };
+
             const response = await fetch('http://localhost:3001/api/solve', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -63,9 +135,18 @@ const Schedule = () => {
             } else {
                 setSchedule(result.schedule);
                 storage.setSchedule(result.schedule);
+
+                // Save and set Virtual Rooms
+                setRooms(virtualRooms);
+                storage.setScheduleRooms(virtualRooms);
+
+                if (virtualRooms.length > 0) {
+                    setSelectedRoom(virtualRooms[0].id);
+                }
             }
         } catch (err) {
-            setError("Error connecting to server. Make sure the backend is running.");
+            console.error(err);
+            setError(err.message || "Error connecting to server.");
         } finally {
             setLoading(false);
         }
@@ -83,8 +164,8 @@ const Schedule = () => {
 
         const course = courses.find(c => c.id === item.course_id);
 
-        // Verificar si esta materia está asignada a esta aula
-        if (course?.room_id !== roomId) return null;
+        // Verificar si esta materia está asignada a esta aula (Virtual Room ID)
+        if (item.room_id !== roomId) return null;
 
         const teacher = teachers.find(t => t.id === course?.teacher_id);
         const room = rooms.find(r => r.id === roomId);

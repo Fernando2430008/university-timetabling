@@ -21,11 +21,13 @@ app.post('/api/solve', (req, res) => {
     });
 
     rooms.forEach(r => {
-        inputString += `ROOM ${r.id} ${r.name.replace(/\s+/g, '_')} ${r.capacity}\n`;
+        // Pass group_id (default to 0 if not present)
+        inputString += `ROOM ${r.id} ${r.name.replace(/\s+/g, '_')} ${r.capacity} ${r.group_id || 0}\n`;
     });
 
     courses.forEach(c => {
-        inputString += `COURSE ${c.id} ${c.name.replace(/\s+/g, '_')} ${c.teacher_id} ${c.students} ${c.duration}\n`;
+        // Pass group_id (cuatrimestre)
+        inputString += `COURSE ${c.id} ${c.name.replace(/\s+/g, '_')} ${c.teacher_id} ${c.students} ${c.duration} ${c.cuatrimestre || 0}\n`;
     });
 
     if (constraints) {
