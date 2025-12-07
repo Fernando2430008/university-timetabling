@@ -164,6 +164,25 @@ bool is_valid(int course_idx, int room_id, int start_slot) {
         }
     }
 
+    // NEW: Session Distribution Logic (Prevent clumping in one day)
+    // Rule: Max sessions per day = ceil(weekly_sessions / 5.0)
+    // e.g. 5 sessions -> max 1/day. 6 sessions -> max 2/day.
+    int max_sessions_per_day = (course.weekly_sessions + 4) / 5;
+    int sessions_on_day = 0;
+    
+    for (const auto& assign : schedule) {
+        if (assign.course_id == course.id) {
+            int assign_day = assign.start_slot / SLOTS_PER_DAY;
+            if (assign_day == day) {
+                sessions_on_day++;
+            }
+        }
+    }
+
+    if (sessions_on_day >= max_sessions_per_day) {
+        return false;
+    }
+
     return true;
 }
 
@@ -181,19 +200,25 @@ bool solve(int course_idx, int session_num) {
         return solve(course_idx + 1, 0);
     }
 
-    // Try every time slot for this session
-    for (int slot = 0; slot < TOTAL_SLOTS; slot++) {
-        // Skip Break Slots (indices 4, 8, 13 in each day)
-        int day_slot = slot % SLOTS_PER_DAY;
-        if (day_slot == 4 || day_slot == 8 || day_slot == 13) continue;
+    // Try to find a valid slot
+    // Optimization: Iterate Horizontally (Hour by Hour across all days) 
+    // instead of Vertically (filling Monday, then Tuesday...)
+    // This ensures a more balanced schedule across the week.
+    for (int hour = 0; hour < SLOTS_PER_DAY; hour++) {
+        for (int day = 0; day < DAYS; day++) {
+             int slot = day * SLOTS_PER_DAY + hour;
 
-        // Get the room assigned to this course (from frontend)
-        // For now, try all rooms since we don't have room_id in input yet
-        for (const auto& room : rooms) {
-            if (is_valid(course_idx, room.id, slot)) {
-                schedule.push_back({course.id, room.id, slot});
-                if (solve(course_idx, session_num + 1)) return true;
-                schedule.pop_back();
+            // Skip Break Slots (indices 4, 8, 13 in each day)
+            // (Note: hour 4, 8, 13 are the breaks)
+            if (hour == 4 || hour == 8 || hour == 13) continue;
+
+            // Get the room assigned to this course (from frontend)
+            for (const auto& room : rooms) {
+                if (is_valid(course_idx, room.id, slot)) {
+                    schedule.push_back({course.id, room.id, slot});
+                    if (solve(course_idx, session_num + 1)) return true;
+                    schedule.pop_back();
+                }
             }
         }
     }

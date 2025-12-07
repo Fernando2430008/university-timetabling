@@ -176,13 +176,14 @@ const Schedule = () => {
 
         const currentSlot = dayIndex * hours.length + hourIndex;
 
-        // Buscar si hay una clase asignada en este slot
-        const item = schedule.find(s => s.start_slot === currentSlot);
+        // Buscar si hay una clase asignada en este slot Y en esta aula
+        const item = schedule.find(s => s.start_slot === currentSlot && s.room_id === roomId);
         if (!item) return null;
 
         const course = courses.find(c => c.id === item.course_id);
 
         // Verificar si esta materia está asignada a esta aula (Virtual Room ID)
+        // (Redundante con el find de arriba pero seguro)
         if (item.room_id !== roomId) return null;
 
         const teacher = teachers.find(t => t.id === course?.teacher_id);
