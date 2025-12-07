@@ -443,7 +443,7 @@ const Data = () => {
 
         // Update courses with teacher assignments from initial teachers
         const updatedCourses = courses.map(course => {
-            const assignedTeacher = INITIAL_TEACHERS.find(t => 
+            const assignedTeacher = INITIAL_TEACHERS.find(t =>
                 t.assignedCourses && t.assignedCourses.includes(course.id)
             );
             return {
@@ -478,7 +478,7 @@ const Data = () => {
                             : 'text-gray-500 hover:text-gray-700'
                             }`}
                     >
-                        {tab === 'teachers' ? 'Profesores' : tab === 'courses' ? 'Materias' : tab === 'rooms' ? 'Aulas' : 'Alumnos'}
+                        {tab === 'teachers' ? 'Profesores' : tab === 'courses' ? 'Materias' : 'Alumnos'}
                     </button>
                 ))}
             </div>

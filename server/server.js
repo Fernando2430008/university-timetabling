@@ -27,7 +27,7 @@ app.post('/api/solve', (req, res) => {
 
     courses.forEach(c => {
         // Pass group_id (cuatrimestre)
-        inputString += `COURSE ${c.id} ${c.name.replace(/\s+/g, '_')} ${c.teacher_id} ${c.students} ${c.duration} ${c.cuatrimestre || 0}\n`;
+        inputString += `COURSE ${c.id} ${c.name.replace(/\s+/g, '_')} ${c.teacher_id || 0} ${c.students || 0} ${c.weekly_sessions || c.duration || 1} ${c.cuatrimestre || 0}\n`;
     });
 
     if (constraints) {

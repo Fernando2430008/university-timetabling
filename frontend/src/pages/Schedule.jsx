@@ -21,16 +21,23 @@ const Schedule = () => {
 
     useEffect(() => {
         // Load initial data
-        setCourses(storage.getCourses());
-        setTeachers(storage.getTeachers());
+        const initialCourses = storage.getCourses();
+        const initialStudents = storage.getStudents();
+        const initialTeachers = storage.getTeachers();
 
-        // Try to load "Schedule Rooms" (Virtual Rooms) first
-        const savedScheduleRooms = storage.getScheduleRooms();
-        if (savedScheduleRooms && savedScheduleRooms.length > 0) {
-            setRooms(savedScheduleRooms);
-        } else {
-            // Fallback to physical rooms if no schedule generated yet (though logic changes this)
-            setRooms(storage.getRooms());
+        setTeachers(initialTeachers);
+
+        // Try to regenerate Virtual Structure to get Expanded Courses
+        // This is necessary so the grid can display course names correctly
+        // even if we just refreshed the page.
+        try {
+            const { virtualRooms, expandedCourses } = generateVirtualGroups(initialStudents, initialCourses);
+            setRooms(virtualRooms);
+            setCourses(expandedCourses); // Use expanded courses for display
+        } catch (e) {
+            // Fallback if something fails (e.g. no students)
+            setCourses(initialCourses);
+            setRooms([]);
         }
 
         const savedSchedule = storage.getSchedule();
@@ -45,53 +52,64 @@ const Schedule = () => {
         }
     }, [rooms]);
 
-    // Helper to allocate rooms to quarters based on student count
-    const allocateRooms = (physicalRooms, studentsByQuarter) => {
+    // Helper to generate Virtual Groups based on student counts
+    // Scaling Rule: Max 35 students per group.
+    const generateVirtualGroups = (studentsByQuarter, allCourses) => {
         const virtualRooms = [];
-        const usedRoomIds = new Set();
+        const expandedCourses = [];
 
-        // Sort physical rooms by capacity (ascending) to fit smaller groups first? 
-        // Or descending to fit largest? 
-        // Let's just use them as they come or maybe sort by capacity descending to ensure big groups fit.
-        // Actually, we want to optimize. But for now, let's just use a greedy approach.
-        const sortedPhysicalRooms = [...physicalRooms].sort((a, b) => b.capacity - a.capacity);
+        // Capacity per group
+        const GROUP_CAPACITY = 35;
 
         for (let q = 1; q <= 10; q++) {
             const studentCount = studentsByQuarter[q] || 0;
             if (studentCount === 0) continue;
 
-            let currentCapacity = 0;
-            let assignedRooms = [];
+            // Calculate number of groups needed
+            const numGroups = Math.ceil(studentCount / GROUP_CAPACITY);
 
-            // Find rooms for this quarter
-            for (const room of sortedPhysicalRooms) {
-                if (usedRoomIds.has(room.id)) continue;
+            // Get courses for this quarter
+            const quarterCourses = allCourses.filter(c => parseInt(c.cuatrimestre) === q);
 
-                // Add room
-                assignedRooms.push(room);
-                usedRoomIds.add(room.id);
-                currentCapacity += room.capacity;
+            for (let i = 0; i < numGroups; i++) {
+                const groupIndex = i + 1;
+                // Generate Group ID: 301, 302 (Quarter * 100 + Index)
+                const groupId = (q * 100) + groupIndex;
+                const groupName = `${q}-${groupIndex}`;
 
-                if (currentCapacity >= studentCount) break;
-            }
-
-            if (currentCapacity < studentCount) {
-                throw new Error(`Espacio insuficiente en cuatrimestre ${q}. Se requieren ${studentCount} lugares, pero solo hay ${currentCapacity} disponibles.`);
-            }
-
-            // Create Virtual Rooms
-            assignedRooms.forEach((room, index) => {
+                // Create Virtual Room
                 virtualRooms.push({
-                    id: 1000 + (q * 100) + index + 1, // Unique ID: 1101, 1102...
-                    name: `${q}-${index + 1}`, // "1-1", "1-2"
-                    capacity: room.capacity,
-                    original_room_id: room.id,
-                    group_id: q // Quarter
+                    id: groupId,
+                    name: groupName,
+                    capacity: GROUP_CAPACITY,
+                    group_id: groupId // Unique ID for this specific group
                 });
-            });
+
+                // Duplicate Courses for this Group
+                quarterCourses.forEach(course => {
+                    expandedCourses.push({
+                        ...course,
+                        // Ensure we use the correct group_id for the backend constraints
+                        group_id: groupId,
+                        // Append group info to name for debugging/clarity if needed, 
+                        // but backend solver relies on IDs. 
+                        // We keep the original ID? No, backend needs unique items if we want them scheduled separately?
+                        // Actually, solver treats courses as tasks. If we send multiple tasks with same ID it might be confusing.
+                        // Let's generate a temporary unique ID for the solver instance.
+                        // BUT, we need to map back to show names.
+                        // For the solver, we can send a composite ID or just letting it handle it if it treats list index as identifier?
+                        // The C++ solver uses the index in the vector `courses[course_idx]`. 
+                        // So we just need to push them to the list.
+                        // The 'id' field in C++ struct is likely used for display or reference.
+                        // Let's modify the ID to be unique for the solver: OriginalID * 1000 + GroupIndex?
+                        // Max original ID is ~100. 100 * 1000 = 100000. Safe.
+                        id: course.id * 1000 + groupId
+                    });
+                });
+            }
         }
 
-        return virtualRooms;
+        return { virtualRooms, expandedCourses };
     };
 
     const generateSchedule = async () => {
@@ -103,19 +121,18 @@ const Schedule = () => {
             const studentsByQuarter = storage.getStudents();
             const allCourses = storage.getCourses();
 
-            // 1. Allocate Rooms
-            const virtualRooms = allocateRooms(physicalRooms, studentsByQuarter);
+            // 1. Generate Virtual Groups & Expand Courses
+            const { virtualRooms, expandedCourses } = generateVirtualGroups(studentsByQuarter, allCourses);
+
+            if (virtualRooms.length === 0) {
+                throw new Error("No hay alumnos registrados. Ve a la sección 'Datos' y registra alumnos en 'Alumnos'.");
+            }
 
             // 2. Prepare data for backend
-            // Map courses to include group_id (cuatrimestre)
-            // And ensure we send the VIRTUAL rooms to the backend
             const data = {
                 teachers: storage.getTeachers(),
-                rooms: virtualRooms, // Send virtual rooms
-                courses: allCourses.map(c => ({
-                    ...c,
-                    group_id: parseInt(c.cuatrimestre) // Ensure group_id is sent
-                })),
+                rooms: virtualRooms,
+                courses: expandedCourses, // Send expanded courses (duplicated for each group)
                 constraints: storage.getConstraints()
             };
 
@@ -137,6 +154,10 @@ const Schedule = () => {
                 setRooms(virtualRooms);
                 storage.setScheduleRooms(virtualRooms);
 
+                // Update courses state to include expanded courses for display
+                // (We don't save this to storage to keep originals clean)
+                setCourses(expandedCourses);
+
                 if (virtualRooms.length > 0) {
                     setSelectedRoom(virtualRooms[0].id);
                 }
@@ -153,7 +174,7 @@ const Schedule = () => {
     const getCellData = (roomId, dayIndex, hourIndex) => {
         if (!schedule) return null;
 
-        const currentSlot = dayIndex * 10 + hourIndex;
+        const currentSlot = dayIndex * hours.length + hourIndex;
 
         // Buscar si hay una clase asignada en este slot
         const item = schedule.find(s => s.start_slot === currentSlot);
