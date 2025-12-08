@@ -123,12 +123,12 @@ const createAvailability = (daySlots) => {
 
 // Disponibilidades individuales de cada profesor
 
-// Myriam Ornelas: Lun-Jue 7:55 – 12:05 (slots 1-5)
+// Myriam Ornelas: Lun 7:55 – 12:05, Mar-Jue 7:55 – 9:45 y 11:10 - 12:05, Vie (no disponible)
 const AVAILABILITY_MYRIAM = createAvailability({
     'Lunes': [1, 2, 3, 5],
-    'Martes': [1, 2, 3, 5],
-    'Miércoles': [1, 2, 3, 5],
-    'Jueves': [1, 2, 3, 5],
+    'Martes': [1, 2, 5],
+    'Miércoles': [1, 2, 5],
+    'Jueves': [1, 2, 5],
     'Viernes': []
 });
 
