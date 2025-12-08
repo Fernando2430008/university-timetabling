@@ -11,9 +11,12 @@ const ScheduleMatrix = ({ schedule, courses, teachers, rooms }) => {
         const courseIds = [...new Set(schedule.map(s => s.course_id))];
         const entities = courseIds.map(id => {
             const course = courses.find(c => c.id === id);
+            const teacher = teachers.find(t => t.id === course?.teacher_id);
+            const teacherName = teacher ? teacher.name : "Sin Profesor";
+
             return {
                 id,
-                name: course?.name || `Curso ${id}`,
+                name: `${teacherName} - ${course?.name || `Curso ${id}`}`,
                 teacherId: course?.teacher_id,
                 type: 'course'
             };
@@ -140,10 +143,10 @@ const ScheduleMatrix = ({ schedule, courses, teachers, rooms }) => {
                                 {matrixData.entities.map((entity, idx) => (
                                     <th
                                         key={idx}
-                                        className="p-2 text-xs font-medium text-gray-700 border border-gray-200 bg-gray-50 max-w-[80px] truncate"
+                                        className="p-2 text-xs font-medium text-gray-700 border border-gray-200 bg-gray-50 max-w-[150px] truncate"
                                         title={entity.name}
                                     >
-                                        {entity.name.length > 10 ? entity.name.substring(0, 10) + '...' : entity.name}
+                                        {entity.name}
                                     </th>
                                 ))}
                             </tr>
@@ -152,12 +155,10 @@ const ScheduleMatrix = ({ schedule, courses, teachers, rooms }) => {
                             {matrixData.matrix.map((row, i) => (
                                 <tr key={i}>
                                     <td
-                                        className="p-2 text-xs font-medium text-gray-700 border border-gray-200 bg-gray-50 sticky left-0 z-10 max-w-[120px] truncate"
+                                        className="p-2 text-xs font-medium text-gray-700 border border-gray-200 bg-gray-50 sticky left-0 z-10 max-w-[200px] truncate"
                                         title={matrixData.entities[i].name}
                                     >
-                                        {matrixData.entities[i].name.length > 15
-                                            ? matrixData.entities[i].name.substring(0, 15) + '...'
-                                            : matrixData.entities[i].name}
+                                        {matrixData.entities[i].name}
                                     </td>
                                     {row.map((cell, j) => (
                                         <td

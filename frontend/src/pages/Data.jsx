@@ -276,8 +276,20 @@ const Data = () => {
 
         if (type === 'teachers') {
             const updated = teachers.filter(t => t.id !== id);
+
+            // Also unassign any courses assigned to this teacher
+            const updatedCourses = courses.map(c => {
+                if (c.teacher_id === id) {
+                    return { ...c, teacher_id: null };
+                }
+                return c;
+            });
+
             storage.setTeachers(updated);
             setTeachers(updated);
+
+            storage.setCourses(updatedCourses);
+            setCourses(updatedCourses);
         } else if (type === 'rooms') {
         } else if (type === 'courses') {
             const updated = courses.filter(c => c.id !== id);
