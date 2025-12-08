@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Database, Calendar, Settings } from 'lucide-react';
+import { LayoutDashboard, Database, Calendar } from 'lucide-react';
 
 const Sidebar = () => {
     const location = useLocation();
@@ -24,8 +24,8 @@ const Sidebar = () => {
                         key={item.path}
                         to={item.path}
                         className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${isActive(item.path)
-                                ? 'bg-blue-50 text-blue-600'
-                                : 'text-gray-600 hover:bg-gray-50'
+                            ? 'bg-blue-50 text-blue-600'
+                            : 'text-gray-600 hover:bg-gray-50'
                             }`}
                     >
                         <item.icon size={20} />
@@ -33,14 +33,9 @@ const Sidebar = () => {
                     </Link>
                 ))}
             </nav>
-            <div className="p-4 border-t">
-                <div className="flex items-center space-x-3 px-4 py-3 text-gray-500">
-                    <Settings size={20} />
-                    <span>Configuración</span>
-                </div>
-            </div>
         </div>
     );
 };
 
 export default Sidebar;
+

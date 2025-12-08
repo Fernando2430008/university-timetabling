@@ -402,17 +402,22 @@ const Data = () => {
 
         if (!result.isConfirmed) return;
 
-        // Reset courses to initial data
-        storage.setCourses(INITIAL_COURSES);
-        setCourses(INITIAL_COURSES);
+        // Create a map of current course assignments (course_id -> teacher_id)
+        const currentAssignments = {};
+        courses.forEach(course => {
+            if (course.teacher_id) {
+                currentAssignments[course.id] = course.teacher_id;
+            }
+        });
 
-        // Also need to update teachers to remove course assignments
-        const updatedTeachers = teachers.map(t => ({
-            ...t,
-            assignedCourses: []
+        // Reset courses to initial data but preserve existing teacher assignments
+        const updatedCourses = INITIAL_COURSES.map(course => ({
+            ...course,
+            teacher_id: currentAssignments[course.id] || course.teacher_id || null
         }));
-        storage.setTeachers(updatedTeachers);
-        setTeachers(updatedTeachers);
+
+        storage.setCourses(updatedCourses);
+        setCourses(updatedCourses);
 
         Swal.fire({
             icon: 'success',

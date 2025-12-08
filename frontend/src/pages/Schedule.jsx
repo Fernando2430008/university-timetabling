@@ -1,41 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { storage } from '../utils/storage';
 import { TIME_SLOTS } from '../utils/initialData';
-import { Play, Loader, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Play, Loader, Download, FileSpreadsheet, FileText, Table2, Network, CalendarDays } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import ScheduleGraph from '../components/ScheduleGraph';
+import ScheduleMatrix from '../components/ScheduleMatrix';
 
 const Schedule = () => {
     const [loading, setLoading] = useState(false);
     const [schedule, setSchedule] = useState(storage.getSchedule());
     const [error, setError] = useState(null);
     const [selectedRoom, setSelectedRoom] = useState(null);
-    const [rooms, setRooms] = useState([]); // This will now hold "Virtual Rooms" (Quarter-Room)
+    const [rooms, setRooms] = useState([]);
     const [courses, setCourses] = useState([]);
     const [teachers, setTeachers] = useState([]);
+    const [viewMode, setViewMode] = useState('schedule'); // 'schedule', 'matrix', 'graph'
 
-    // Días y horas para el horario
     const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
     const hours = TIME_SLOTS;
 
     useEffect(() => {
-        // Load initial data
         const initialCourses = storage.getCourses();
         const initialStudents = storage.getStudents();
         const initialTeachers = storage.getTeachers();
 
         setTeachers(initialTeachers);
 
-        // Try to regenerate Virtual Structure to get Expanded Courses
-        // This is necessary so the grid can display course names correctly
-        // even if we just refreshed the page.
         try {
             const { virtualRooms, expandedCourses } = generateVirtualGroups(initialStudents, initialCourses);
             setRooms(virtualRooms);
-            setCourses(expandedCourses); // Use expanded courses for display
+            setCourses(expandedCourses);
         } catch (e) {
-            // Fallback if something fails (e.g. no students)
             setCourses(initialCourses);
             setRooms([]);
         }
@@ -52,57 +49,34 @@ const Schedule = () => {
         }
     }, [rooms]);
 
-    // Helper to generate Virtual Groups based on student counts
-    // Scaling Rule: Max 35 students per group.
     const generateVirtualGroups = (studentsByQuarter, allCourses) => {
         const virtualRooms = [];
         const expandedCourses = [];
-
-        // Capacity per group
         const GROUP_CAPACITY = 35;
 
         for (let q = 1; q <= 10; q++) {
             const studentCount = studentsByQuarter[q] || 0;
             if (studentCount === 0) continue;
 
-            // Calculate number of groups needed
             const numGroups = Math.ceil(studentCount / GROUP_CAPACITY);
-
-            // Get courses for this quarter
             const quarterCourses = allCourses.filter(c => parseInt(c.cuatrimestre) === q);
 
             for (let i = 0; i < numGroups; i++) {
                 const groupIndex = i + 1;
-                // Generate Group ID: 301, 302 (Quarter * 100 + Index)
                 const groupId = (q * 100) + groupIndex;
                 const groupName = `${q}-${groupIndex}`;
 
-                // Create Virtual Room
                 virtualRooms.push({
                     id: groupId,
                     name: groupName,
                     capacity: GROUP_CAPACITY,
-                    group_id: groupId // Unique ID for this specific group
+                    group_id: groupId
                 });
 
-                // Duplicate Courses for this Group
                 quarterCourses.forEach(course => {
                     expandedCourses.push({
                         ...course,
-                        // Ensure we use the correct group_id for the backend constraints
                         group_id: groupId,
-                        // Append group info to name for debugging/clarity if needed, 
-                        // but backend solver relies on IDs. 
-                        // We keep the original ID? No, backend needs unique items if we want them scheduled separately?
-                        // Actually, solver treats courses as tasks. If we send multiple tasks with same ID it might be confusing.
-                        // Let's generate a temporary unique ID for the solver instance.
-                        // BUT, we need to map back to show names.
-                        // For the solver, we can send a composite ID or just letting it handle it if it treats list index as identifier?
-                        // The C++ solver uses the index in the vector `courses[course_idx]`. 
-                        // So we just need to push them to the list.
-                        // The 'id' field in C++ struct is likely used for display or reference.
-                        // Let's modify the ID to be unique for the solver: OriginalID * 1000 + GroupIndex?
-                        // Max original ID is ~100. 100 * 1000 = 100000. Safe.
                         id: course.id * 1000 + groupId
                     });
                 });
@@ -117,22 +91,19 @@ const Schedule = () => {
         setError(null);
 
         try {
-            const physicalRooms = storage.getRooms();
             const studentsByQuarter = storage.getStudents();
             const allCourses = storage.getCourses();
 
-            // 1. Generate Virtual Groups & Expand Courses
             const { virtualRooms, expandedCourses } = generateVirtualGroups(studentsByQuarter, allCourses);
 
             if (virtualRooms.length === 0) {
                 throw new Error("No hay alumnos registrados. Ve a la sección 'Datos' y registra alumnos en 'Alumnos'.");
             }
 
-            // 2. Prepare data for backend
             const data = {
                 teachers: storage.getTeachers(),
                 rooms: virtualRooms,
-                courses: expandedCourses, // Send expanded courses (duplicated for each group)
+                courses: expandedCourses,
                 constraints: storage.getConstraints()
             };
 
@@ -149,13 +120,8 @@ const Schedule = () => {
             } else {
                 setSchedule(result.schedule);
                 storage.setSchedule(result.schedule);
-
-                // Save and set Virtual Rooms
                 setRooms(virtualRooms);
                 storage.setScheduleRooms(virtualRooms);
-
-                // Update courses state to include expanded courses for display
-                // (We don't save this to storage to keep originals clean)
                 setCourses(expandedCourses);
 
                 if (virtualRooms.length > 0) {
@@ -170,20 +136,14 @@ const Schedule = () => {
         }
     };
 
-    // Obtener datos de una celda específica del horario
     const getCellData = (roomId, dayIndex, hourIndex) => {
         if (!schedule) return null;
 
         const currentSlot = dayIndex * hours.length + hourIndex;
-
-        // Buscar si hay una clase asignada en este slot Y en esta aula
         const item = schedule.find(s => s.start_slot === currentSlot && s.room_id === roomId);
         if (!item) return null;
 
         const course = courses.find(c => c.id === item.course_id);
-
-        // Verificar si esta materia está asignada a esta aula (Virtual Room ID)
-        // (Redundante con el find de arriba pero seguro)
         if (item.room_id !== roomId) return null;
 
         const teacher = teachers.find(t => t.id === course?.teacher_id);
@@ -198,26 +158,24 @@ const Schedule = () => {
         };
     };
 
-    // Obtener el horario filtrado por aula/grupo
     const getScheduleByRoom = (roomId) => {
         if (!schedule) return [];
         return schedule.filter(s => s.room_id === roomId);
     };
 
-    // Obtener el nombre del grupo/aula seleccionado
     const getSelectedRoomName = () => {
         const room = rooms.find(r => r.id === selectedRoom);
         return room?.name || 'Grupo';
     };
 
-    // Exportar a XLSX
     const exportToXLSX = () => {
         if (!schedule || !selectedRoom) return;
 
         const room = rooms.find(r => r.id === selectedRoom);
         const roomName = room?.name || `Grupo_${selectedRoom}`;
+        // Sanitize filename: replace special characters
+        const safeRoomName = roomName.replace(/[^a-zA-Z0-9]/g, '_');
 
-        // Crear datos para Excel
         const wsData = [
             ['HORARIO DE CLASES'],
             [`Grupo: ${roomName}`],
@@ -239,8 +197,6 @@ const Schedule = () => {
         });
 
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-        // Ajustar anchos de columna
         ws['!cols'] = [
             { wch: 15 },
             { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }
@@ -248,72 +204,80 @@ const Schedule = () => {
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Horario');
-
-        XLSX.writeFile(wb, `Horario_${roomName}.xlsx`);
+        XLSX.writeFile(wb, `Horario_${safeRoomName}.xlsx`);
     };
 
-    // Exportar a PDF
     const exportToPDF = () => {
-        if (!schedule || !selectedRoom) return;
+        if (!schedule || !selectedRoom) {
+            console.log('PDF Export: No schedule or selectedRoom');
+            return;
+        }
 
-        const room = rooms.find(r => r.id === selectedRoom);
-        const roomName = room?.name || `Grupo ${selectedRoom}`;
+        try {
+            const room = rooms.find(r => r.id === selectedRoom);
+            const roomName = room?.name || `Grupo ${selectedRoom}`;
+            // Sanitize filename: replace special characters
+            const safeRoomName = roomName.replace(/[^a-zA-Z0-9]/g, '_');
 
-        const doc = new jsPDF('landscape', 'mm', 'a4');
+            console.log('Creating PDF document...');
+            const doc = new jsPDF('landscape', 'mm', 'a4');
 
-        // Título
-        doc.setFontSize(18);
-        doc.setFont('helvetica', 'bold');
-        doc.text('HORARIO DE CLASES', doc.internal.pageSize.width / 2, 15, { align: 'center' });
+            doc.setFontSize(18);
+            doc.setFont('helvetica', 'bold');
+            doc.text('HORARIO DE CLASES', doc.internal.pageSize.width / 2, 15, { align: 'center' });
 
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`Grupo: ${roomName}`, doc.internal.pageSize.width / 2, 23, { align: 'center' });
+            doc.setFontSize(12);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Grupo: ${roomName}`, doc.internal.pageSize.width / 2, 23, { align: 'center' });
 
-        // Preparar datos de la tabla
-        const tableData = hours.map((hour, hourIndex) => {
-            const row = [hour];
-            days.forEach((day, dayIndex) => {
-                const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
-                if (cellData) {
-                    row.push(`${cellData.course}\n${cellData.teacher}`);
-                } else {
-                    row.push('-');
+            const tableData = hours.map((hour, hourIndex) => {
+                const row = [hour];
+                days.forEach((day, dayIndex) => {
+                    const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
+                    if (cellData) {
+                        row.push(`${cellData.course}\n${cellData.teacher}`);
+                    } else {
+                        row.push('-');
+                    }
+                });
+                return row;
+            });
+
+            console.log('Adding table to PDF...', tableData.length, 'rows');
+            autoTable(doc, {
+                head: [['Hora', ...days]],
+                body: tableData,
+                startY: 30,
+                theme: 'grid',
+                headStyles: {
+                    fillColor: [71, 85, 105],
+                    textColor: 255,
+                    fontStyle: 'bold',
+                    halign: 'center'
+                },
+                styles: {
+                    fontSize: 8,
+                    cellPadding: 2,
+                    halign: 'center',
+                    valign: 'middle'
+                },
+                columnStyles: {
+                    0: { cellWidth: 25, fontStyle: 'bold' }
+                },
+                alternateRowStyles: {
+                    fillColor: [245, 245, 245]
                 }
             });
-            return row;
-        });
 
-        // Generar tabla
-        doc.autoTable({
-            head: [['Hora', ...days]],
-            body: tableData,
-            startY: 30,
-            theme: 'grid',
-            headStyles: {
-                fillColor: [71, 85, 105],
-                textColor: 255,
-                fontStyle: 'bold',
-                halign: 'center'
-            },
-            styles: {
-                fontSize: 8,
-                cellPadding: 2,
-                halign: 'center',
-                valign: 'middle'
-            },
-            columnStyles: {
-                0: { cellWidth: 25, fontStyle: 'bold' }
-            },
-            alternateRowStyles: {
-                fillColor: [245, 245, 245]
-            }
-        });
-
-        doc.save(`Horario_${roomName}.pdf`);
+            console.log('Saving PDF as:', `Horario_${safeRoomName}.pdf`);
+            doc.save(`Horario_${safeRoomName}.pdf`);
+            console.log('PDF saved successfully');
+        } catch (error) {
+            console.error('Error exporting PDF:', error);
+            alert('Error al exportar PDF: ' + error.message);
+        }
     };
 
-    // Exportar todos los horarios
     const exportAllToXLSX = () => {
         if (!schedule) return;
 
@@ -346,9 +310,9 @@ const Schedule = () => {
                 { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }
             ];
 
-            // Limitar nombre de hoja a 31 caracteres (límite de Excel)
-            const sheetName = room.name.substring(0, 31);
-            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            // Sanitize sheet name: replace special characters
+            const safeSheetName = room.name.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 31);
+            XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
         });
 
         XLSX.writeFile(wb, 'Horarios_Todos_Grupos.xlsx');
@@ -366,7 +330,6 @@ const Schedule = () => {
             }
             isFirstPage = false;
 
-            // Título
             doc.setFontSize(18);
             doc.setFont('helvetica', 'bold');
             doc.text('HORARIO DE CLASES', doc.internal.pageSize.width / 2, 15, { align: 'center' });
@@ -375,7 +338,6 @@ const Schedule = () => {
             doc.setFont('helvetica', 'normal');
             doc.text(`Grupo: ${room.name}`, doc.internal.pageSize.width / 2, 23, { align: 'center' });
 
-            // Preparar datos de la tabla
             const tableData = hours.map((hour, hourIndex) => {
                 const row = [hour];
                 days.forEach((day, dayIndex) => {
@@ -389,8 +351,7 @@ const Schedule = () => {
                 return row;
             });
 
-            // Generar tabla
-            doc.autoTable({
+            autoTable(doc, {
                 head: [['Hora', ...days]],
                 body: tableData,
                 startY: 30,
@@ -426,8 +387,7 @@ const Schedule = () => {
                 <button
                     onClick={generateSchedule}
                     disabled={loading}
-                    className={`px-6 py-3 rounded-lg text-white font-medium flex items-center ${loading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'
-                        }`}
+                    className={`px-6 py-3 rounded-lg text-white font-medium flex items-center ${loading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
                 >
                     {loading ? <Loader className="animate-spin mr-2" /> : <Play className="mr-2" />}
                     {loading ? 'Generando...' : 'Generar Horario'}
@@ -448,7 +408,7 @@ const Schedule = () => {
 
             {schedule && (
                 <div className="space-y-6">
-                    {/* Selector de Grupo y Botones de Exportación */}
+                    {/* Controls Row */}
                     <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
                         <div className="flex items-center gap-4">
                             <label className="font-medium text-gray-700">Seleccionar Grupo:</label>
@@ -503,94 +463,153 @@ const Schedule = () => {
                         </div>
                     </div>
 
-                    {/* Información del Grupo */}
-                    <div className="bg-gradient-to-r from-slate-700 to-slate-800 text-white p-4 rounded-t-xl">
-                        <h3 className="text-xl font-bold text-center">HORARIO DE CLASES</h3>
-                        <p className="text-center text-slate-300">Grupo: {getSelectedRoomName()}</p>
-                    </div>
-
-                    {/* Tabla de Horario */}
-                    <div className="bg-white rounded-b-xl shadow-sm border border-gray-100 overflow-x-auto -mt-6">
-                        <table className="w-full border-collapse">
-                            <thead>
-                                <tr className="bg-slate-600 text-white">
-                                    <th className="border border-slate-500 px-4 py-3 text-sm font-semibold">Hora</th>
-                                    {days.map(day => (
-                                        <th key={day} className="border border-slate-500 px-4 py-3 text-sm font-semibold">
-                                            {day}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {hours.map((hour, hourIndex) => {
-                                    const isBreak = hour.includes('(Receso)');
-                                    return (
-                                        <tr key={hourIndex} className={isBreak ? 'bg-gray-200' : (hourIndex % 2 === 0 ? 'bg-gray-50' : 'bg-white')}>
-                                            <td className="border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 whitespace-nowrap">
-                                                {hour}
-                                            </td>
-                                            {isBreak ? (
-                                                <td colSpan={days.length} className="border border-gray-300 px-2 py-2 text-xs text-center font-bold text-gray-500 tracking-wider">
-                                                    RECESO
-                                                </td>
-                                            ) : (
-                                                days.map((day, dayIndex) => {
-                                                    const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
-                                                    return (
-                                                        <td
-                                                            key={dayIndex}
-                                                            className={`border border-gray-300 px-2 py-2 text-xs text-center ${cellData ? 'bg-blue-50' : ''
-                                                                }`}
-                                                        >
-                                                            {cellData ? (
-                                                                <div className="space-y-1">
-                                                                    <div className="font-semibold text-gray-800">
-                                                                        {cellData.course}
-                                                                    </div>
-                                                                    <div className="text-gray-600">
-                                                                        {cellData.teacher}
-                                                                    </div>
-                                                                    <div className="text-gray-400 text-xs">
-                                                                        {cellData.room}
-                                                                    </div>
-                                                                </div>
-                                                            ) : (
-                                                                <span className="text-gray-300">-</span>
-                                                            )}
-                                                        </td>
-                                                    );
-                                                })
-                                            )}
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Resumen de clases del grupo */}
-                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                        <h4 className="font-semibold text-gray-800 mb-4">Resumen de Materias - {getSelectedRoomName()}</h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {(() => {
-                                const roomSchedule = getScheduleByRoom(selectedRoom);
-                                const uniqueCourses = [...new Set(roomSchedule.map(s => s.course_id))];
-                                return uniqueCourses.map(courseId => {
-                                    const course = courses.find(c => c.id === courseId);
-                                    const teacher = teachers.find(t => t.id === course?.teacher_id);
-                                    const sessionsCount = roomSchedule.filter(s => s.course_id === courseId).length;
-                                    return (
-                                        <div key={courseId} className="bg-gray-50 p-4 rounded-lg">
-                                            <div className="font-medium text-gray-800">{course?.name || `Curso ${courseId}`}</div>
-                                            <div className="text-sm text-gray-600">{teacher?.name || 'Sin profesor'}</div>
-                                            <div className="text-xs text-gray-400 mt-1">{sessionsCount} sesión(es) por semana</div>
-                                        </div>
-                                    );
-                                });
-                            })()}
+                    {/* View Mode Toggle */}
+                    <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                        <div className="flex items-center justify-center gap-2">
+                            <span className="text-sm font-medium text-gray-600 mr-2">Vista:</span>
+                            <button
+                                onClick={() => setViewMode('schedule')}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${viewMode === 'schedule'
+                                    ? 'bg-blue-600 text-white shadow-md'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                            >
+                                <CalendarDays size={18} />
+                                Horario
+                            </button>
+                            <button
+                                onClick={() => setViewMode('matrix')}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${viewMode === 'matrix'
+                                    ? 'bg-purple-600 text-white shadow-md'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                            >
+                                <Table2 size={18} />
+                                Matriz
+                            </button>
+                            <button
+                                onClick={() => setViewMode('graph')}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${viewMode === 'graph'
+                                    ? 'bg-emerald-600 text-white shadow-md'
+                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                    }`}
+                            >
+                                <Network size={18} />
+                                Grafo
+                            </button>
                         </div>
                     </div>
+
+                    {/* Conditional View Rendering */}
+                    {viewMode === 'schedule' && (
+                        <>
+                            {/* Group Info Header */}
+                            <div className="bg-gradient-to-r from-slate-700 to-slate-800 text-white p-4 rounded-t-xl">
+                                <h3 className="text-xl font-bold text-center">HORARIO DE CLASES</h3>
+                                <p className="text-center text-slate-300">Grupo: {getSelectedRoomName()}</p>
+                            </div>
+
+                            {/* Schedule Table */}
+                            <div className="bg-white rounded-b-xl shadow-sm border border-gray-100 overflow-x-auto -mt-6">
+                                <table className="w-full border-collapse">
+                                    <thead>
+                                        <tr className="bg-slate-600 text-white">
+                                            <th className="border border-slate-500 px-4 py-3 text-sm font-semibold">Hora</th>
+                                            {days.map(day => (
+                                                <th key={day} className="border border-slate-500 px-4 py-3 text-sm font-semibold">
+                                                    {day}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {hours.map((hour, hourIndex) => {
+                                            const isBreak = hour.includes('(Receso)');
+                                            return (
+                                                <tr key={hourIndex} className={isBreak ? 'bg-gray-200' : (hourIndex % 2 === 0 ? 'bg-gray-50' : 'bg-white')}>
+                                                    <td className="border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 whitespace-nowrap">
+                                                        {hour}
+                                                    </td>
+                                                    {isBreak ? (
+                                                        <td colSpan={days.length} className="border border-gray-300 px-2 py-2 text-xs text-center font-bold text-gray-500 tracking-wider">
+                                                            RECESO
+                                                        </td>
+                                                    ) : (
+                                                        days.map((day, dayIndex) => {
+                                                            const cellData = getCellData(selectedRoom, dayIndex, hourIndex);
+                                                            return (
+                                                                <td
+                                                                    key={dayIndex}
+                                                                    className={`border border-gray-300 px-2 py-2 text-xs text-center ${cellData ? 'bg-blue-50' : ''}`}
+                                                                >
+                                                                    {cellData ? (
+                                                                        <div className="space-y-1">
+                                                                            <div className="font-semibold text-gray-800">
+                                                                                {cellData.course}
+                                                                            </div>
+                                                                            <div className="text-gray-600">
+                                                                                {cellData.teacher}
+                                                                            </div>
+                                                                            <div className="text-gray-400 text-xs">
+                                                                                {cellData.room}
+                                                                            </div>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <span className="text-gray-300">-</span>
+                                                                    )}
+                                                                </td>
+                                                            );
+                                                        })
+                                                    )}
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* Course Summary */}
+                            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                                <h4 className="font-semibold text-gray-800 mb-4">Resumen de Materias - {getSelectedRoomName()}</h4>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {(() => {
+                                        const roomSchedule = getScheduleByRoom(selectedRoom);
+                                        const uniqueCourses = [...new Set(roomSchedule.map(s => s.course_id))];
+                                        return uniqueCourses.map(courseId => {
+                                            const course = courses.find(c => c.id === courseId);
+                                            const teacher = teachers.find(t => t.id === course?.teacher_id);
+                                            const sessionsCount = roomSchedule.filter(s => s.course_id === courseId).length;
+                                            return (
+                                                <div key={courseId} className="bg-gray-50 p-4 rounded-lg">
+                                                    <div className="font-medium text-gray-800">{course?.name || `Curso ${courseId}`}</div>
+                                                    <div className="text-sm text-gray-600">{teacher?.name || 'Sin profesor'}</div>
+                                                    <div className="text-xs text-gray-400 mt-1">{sessionsCount} sesión(es) por semana</div>
+                                                </div>
+                                            );
+                                        });
+                                    })()}
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {viewMode === 'matrix' && (
+                        <ScheduleMatrix
+                            schedule={schedule}
+                            courses={courses}
+                            teachers={teachers}
+                            rooms={rooms}
+                        />
+                    )}
+
+                    {viewMode === 'graph' && (
+                        <ScheduleGraph
+                            schedule={schedule}
+                            courses={courses}
+                            teachers={teachers}
+                            rooms={rooms}
+                        />
+                    )}
                 </div>
             )}
         </div>
