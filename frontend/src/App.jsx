@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { User } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import Data from './pages/Data';
@@ -14,10 +15,10 @@ function App() {
           <header className="bg-white shadow-sm p-4 flex justify-between items-center">
             <h1 className="text-xl font-semibold text-gray-800">Sistema de Horarios</h1>
             <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold">
-                A
-              </div>
               <span className="text-gray-600 font-medium">Admin</span>
+              <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white">
+                <User size={18} />
+              </div>
             </div>
           </header>
           <main>

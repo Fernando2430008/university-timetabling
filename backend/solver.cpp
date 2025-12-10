@@ -21,6 +21,7 @@ struct Room {
     int id;
     string name;
     int capacity;
+    int group_id; // Added group_id (Quarter)
 };
 
 struct Course {
@@ -28,7 +29,8 @@ struct Course {
     string name;
     int teacher_id;
     int students;
-    int duration; // in slots
+    int weekly_sessions; // number of 1-hour sessions per week
+    int group_id; // Added group_id (Quarter)
 };
 
 struct Assignment {
@@ -44,7 +46,7 @@ vector<Course> courses;
 vector<Assignment> schedule;
 
 // Constants
-const int SLOTS_PER_DAY = 10; // e.g., 8am to 6pm
+const int SLOTS_PER_DAY = 17; // 14 slots + 3 breaks
 const int DAYS = 5;
 const int TOTAL_SLOTS = SLOTS_PER_DAY * DAYS;
 
@@ -89,11 +91,11 @@ void parse_input() {
             teachers.push_back(t);
         } else if (type == "ROOM") {
             Room r;
-            cin >> r.id >> r.name >> r.capacity;
+            cin >> r.id >> r.name >> r.capacity >> r.group_id;
             rooms.push_back(r);
         } else if (type == "COURSE") {
             Course c;
-            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.duration;
+            cin >> c.id >> c.name >> c.teacher_id >> c.students >> c.weekly_sessions >> c.group_id;
             courses.push_back(c);
         } else if (type == "CONSTRAINT") {
             int t_id, slot;
@@ -117,70 +119,106 @@ bool is_valid(int course_idx, int room_id, int start_slot) {
     
     // Check room capacity
     int room_capacity = 0;
-    for(const auto& r : rooms) if(r.id == room_id) room_capacity = r.capacity;
+    int room_group_id = -1;
+    for(const auto& r : rooms) {
+        if(r.id == room_id) {
+            room_capacity = r.capacity;
+            room_group_id = r.group_id;
+        }
+    }
     if (room_capacity < course.students) return false;
 
-    // Check time bounds (must fit in same day)
+    // Check Group/Quarter Match
+    if (course.group_id != room_group_id) return false;
+
+    // Check time bounds (each session is 1 hour = 1 slot)
     int day = start_slot / SLOTS_PER_DAY;
-    int end_slot = start_slot + course.duration - 1;
-    int end_day = end_slot / SLOTS_PER_DAY;
-    if (day != end_day) return false;
-    if (end_slot >= TOTAL_SLOTS) return false;
+    if (start_slot >= TOTAL_SLOTS) return false;
 
     // Check conflicts
     for (const auto& assign : schedule) {
-        // Room conflict
+        // Room conflict (each session is 1 slot)
         if (assign.room_id == room_id) {
-            int assign_end = assign.start_slot + courses[assign.course_id].duration - 1; // Need to lookup course duration. 
-            // This is slow, better to store duration in assignment or map.
-            // For now, linear scan is fine for small N.
-            int current_course_duration = 0;
-             for(const auto& c : courses) if(c.id == assign.course_id) current_course_duration = c.duration;
-            
-            if (!(end_slot < assign.start_slot || start_slot > assign.start_slot + current_course_duration - 1)) {
+            if (assign.start_slot == start_slot) {
                 return false;
             }
         }
         
-        // Teacher conflict
+        // Teacher conflict (each session is 1 slot)
         int assigned_teacher = -1;
         for(const auto& c : courses) if(c.id == assign.course_id) assigned_teacher = c.teacher_id;
         
         if (assigned_teacher == course.teacher_id) {
-             int current_course_duration = 0;
-             for(const auto& c : courses) if(c.id == assign.course_id) current_course_duration = c.duration;
-             
-             if (!(end_slot < assign.start_slot || start_slot > assign.start_slot + current_course_duration - 1)) {
+            if (assign.start_slot == start_slot) {
                 return false;
             }
         }
     }
 
-    // Check Teacher Constraints
+    // Check Teacher Constraints (each session is 1 slot)
     for (const auto& t : teachers) {
         if (t.id == course.teacher_id) {
             for (int slot : t.unavailable_slots) {
-                if (slot >= start_slot && slot <= end_slot) return false;
+                if (slot == start_slot) return false;
             }
         }
+    }
+
+    // NEW: Session Distribution Logic (Prevent clumping in one day)
+    // Rule: Max sessions per day = ceil(weekly_sessions / 5.0)
+    // e.g. 5 sessions -> max 1/day. 6 sessions -> max 2/day.
+    int max_sessions_per_day = (course.weekly_sessions + 4) / 5;
+    int sessions_on_day = 0;
+    
+    for (const auto& assign : schedule) {
+        if (assign.course_id == course.id) {
+            int assign_day = assign.start_slot / SLOTS_PER_DAY;
+            if (assign_day == day) {
+                sessions_on_day++;
+            }
+        }
+    }
+
+    if (sessions_on_day >= max_sessions_per_day) {
+        return false;
     }
 
     return true;
 }
 
-bool solve(int course_idx) {
+// Track how many sessions have been assigned for each course
+map<int, int> sessions_assigned;
+
+bool solve(int course_idx, int session_num) {
+    // If all courses have all their sessions assigned, we're done
     if (course_idx == courses.size()) return true;
 
     const Course& course = courses[course_idx];
+    
+    // If this course has all its sessions assigned, move to next course
+    if (session_num >= course.weekly_sessions) {
+        return solve(course_idx + 1, 0);
+    }
 
-    // Try every room
-    for (const auto& room : rooms) {
-        // Try every time slot
-        for (int slot = 0; slot < TOTAL_SLOTS; slot++) {
-            if (is_valid(course_idx, room.id, slot)) {
-                schedule.push_back({course.id, room.id, slot});
-                if (solve(course_idx + 1)) return true;
-                schedule.pop_back();
+    // Try to find a valid slot
+    // Optimization: Iterate Horizontally (Hour by Hour across all days) 
+    // instead of Vertically (filling Monday, then Tuesday...)
+    // This ensures a more balanced schedule across the week.
+    for (int hour = 0; hour < SLOTS_PER_DAY; hour++) {
+        for (int day = 0; day < DAYS; day++) {
+             int slot = day * SLOTS_PER_DAY + hour;
+
+            // Skip Break Slots (indices 4, 8, 13 in each day)
+            // (Note: hour 4, 8, 13 are the breaks)
+            if (hour == 4 || hour == 8 || hour == 13) continue;
+
+            // Get the room assigned to this course (from frontend)
+            for (const auto& room : rooms) {
+                if (is_valid(course_idx, room.id, slot)) {
+                    schedule.push_back({course.id, room.id, slot});
+                    if (solve(course_idx, session_num + 1)) return true;
+                    schedule.pop_back();
+                }
             }
         }
     }
@@ -203,7 +241,7 @@ void print_schedule() {
 
 int main() {
     parse_input();
-    if (solve(0)) {
+    if (solve(0, 0)) {
         print_schedule();
     } else {
         cout << "{\"error\": \"No solution found\"}" << endl;
