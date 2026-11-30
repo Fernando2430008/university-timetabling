@@ -53,9 +53,19 @@ export function scheduleView(input, result) {
         byCourse.get(course.id).push(cell);
     }
     for (const block of result.fixed) {
-        byRoom.get(block.room_id).set(block.start_slot, {
-            name: block.name, teacher: teachers.get(block.teacher_id)?.name ?? 'Docente por confirmar', fixed: true,
-        });
+        const room = rooms.get(block.room_id);
+        const teacherId = block.teacher_id ?? null;
+        const id = JSON.stringify([room.group_id, teacherId, block.name]);
+        if (!courses.has(id)) {
+            courses.set(id, { id, group_id: room.group_id, name: block.name, teacher_id: teacherId });
+            byCourse.set(id, []);
+        }
+        const cell = {
+            name: block.name, teacher: teachers.get(teacherId)?.name ?? 'Docente por confirmar', fixed: true,
+            course_id: id, room_id: room.id, slot: block.start_slot,
+        };
+        byRoom.get(room.id).set(cell.slot, cell);
+        byCourse.get(id).push(cell);
     }
     return { rooms, courses, teachers, byRoom, byCourse };
 }
@@ -68,31 +78,53 @@ export function visibleHours(room) {
     return indexes;
 }
 
+function relationBetween(view, first, second) {
+    const teacher = first.teacher_id != null && first.teacher_id === second.teacher_id;
+    const group = first.group_id === second.group_id;
+    const firstSessions = view.byCourse.get(first.id);
+    const secondSessions = view.byCourse.get(second.id);
+    const firstRooms = new Set(firstSessions.map(session => session.room_id));
+    const sharedRoom = secondSessions.some(session => firstRooms.has(session.room_id));
+    if (!teacher && !group && !sharedRoom) return null;
+    const clash = secondSessions.some(session => firstSessions.some(other => other.slot === session.slot &&
+        (teacher || group || other.room_id === session.room_id)));
+    if (clash) return 'conflict';
+    return teacher && (group || sharedRoom) ? 'both' : teacher ? 'teacher' : 'group';
+}
+
+export function coursesForGroup(view, groupId) {
+    return [...view.courses.values()].filter(course => course.group_id === groupId)
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export function relatedCourses(view, course) {
+    const relations = [];
+    for (const other of view.courses.values()) {
+        if (other.id === course.id) continue;
+        const type = relationBetween(view, course, other);
+        if (type) relations.push({ course: other, type });
+    }
+    return relations.sort((a, b) => a.course.group_id - b.course.group_id || a.course.name.localeCompare(b.course.name, 'es'));
+}
+
 export function courseRelations(view, focusGroup) {
-    const focus = [...view.courses.values()].filter(course => course.group_id === focusGroup);
-    const teachers = new Set(focus.map(course => course.teacher_id).filter(Boolean));
-    const ids = [...view.courses.values()]
-        .filter(course => course.group_id === focusGroup || teachers.has(course.teacher_id))
-        .map(course => course.id);
+    const focus = coursesForGroup(view, focusGroup);
+    const ids = [...new Set([
+        ...focus.map(course => course.id),
+        ...focus.flatMap(course => relatedCourses(view, course).map(item => item.course.id)),
+    ])];
     const edges = new Map(ids.map(id => [id, new Map()]));
     for (const [index, id] of ids.entries()) {
         for (const otherId of ids.slice(index + 1)) {
             const first = view.courses.get(id);
             const second = view.courses.get(otherId);
-            const teacher = first.teacher_id != null && first.teacher_id === second.teacher_id;
-            const group = first.group_id === second.group_id;
-            const firstSessions = view.byCourse.get(id);
-            const secondSessions = view.byCourse.get(otherId);
-            const sharedRoom = secondSessions.some(session => firstSessions.some(first => first.room_id === session.room_id));
-            if (!teacher && !group && !sharedRoom) continue;
-            const clash = secondSessions.some(session => firstSessions.some(first => first.slot === session.slot &&
-                (teacher || group || first.room_id === session.room_id)));
-            const type = clash ? 'conflict' : teacher && (group || sharedRoom) ? 'both' : teacher ? 'teacher' : 'group';
+            const type = relationBetween(view, first, second);
+            if (!type) continue;
             edges.get(id).set(otherId, type);
             edges.get(otherId).set(id, type);
         }
     }
-    return { ids, focus, edges };
+    return { ids, edges };
 }
 
 export function getExportRows(view, room) {

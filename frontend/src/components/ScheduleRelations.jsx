@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { courseRelations, describeSession } from '../utils/scheduleView';
+import { useMemo, useRef, useState } from 'react';
+import { courseRelations, coursesForGroup, describeSession, relatedCourses } from '../utils/scheduleView';
 
 const types = {
     group: 'Grupo o aula',
@@ -7,8 +7,6 @@ const types = {
     both: 'Docente y grupo o aula',
     conflict: 'Traslape en el horario',
 };
-
-const short = (value, max = 29) => value.length > max ? value.slice(0, max - 1) + '…' : value;
 
 function Legend() {
     return <div className="schedule-legend">
@@ -19,10 +17,10 @@ function Legend() {
 function Matrix({ view, relations }) {
     const { ids, edges } = relations;
     return <>
-        <p className="visual-help">La matriz incluye las materias del grupo y las de otros grupos con un docente en común.</p>
+        <p className="visual-help">La matriz incluye las actividades del grupo y las que comparten docente o aula.</p>
         <div className="table-scroll matrix-scroll" tabIndex={0} role="region" aria-label="Matriz de adyacencia">
             <table className="relation-matrix">
-                <thead><tr><th scope="col">Materia</th>{ids.map((id, i) =>
+                <thead><tr><th scope="col">Actividad</th>{ids.map((id, i) =>
                     <th scope="col" key={id} title={view.courses.get(id).name}>
                         <abbr title={view.courses.get(id).name}>{i + 1}</abbr>
                     </th>
@@ -46,70 +44,87 @@ function Matrix({ view, relations }) {
     </>;
 }
 
-function Graph({ view, relations, room }) {
-    const [selected, setSelected] = useState(relations.focus[0]?.id);
-    const { ids, edges } = relations;
-    if (!selected) return <p className="visual-help">El grupo no tiene materias asignadas.</p>;
-    const course = view.courses.get(selected);
-    const teacher = view.teachers.get(course.teacher_id);
-    const neighbors = [...edges.get(selected).entries()];
-    const left = neighbors.filter(([id]) => view.courses.get(id).group_id === course.group_id);
-    const right = neighbors.filter(([id]) => view.courses.get(id).group_id !== course.group_id);
-    const height = Math.max(238, 74 * Math.max(left.length, right.length) + 30);
-    const middleY = height / 2;
-    const plotted = [left, right].flatMap((items, side) => items.map(([id, type], index) => ({
-        id, type, x: side === 0 ? 130 : 770, y: middleY + (index - (items.length - 1) / 2) * 74,
-    })));
-    const plotNode = (id, x, y, selectedNode) => {
-        const node = view.courses.get(id);
-        const group = view.rooms.get(node.group_id)?.name;
-        return <g key={id} className={`graph-node ${selectedNode ? 'active' : ''}`} transform={`translate(${x} ${y})`}
-            role="button" tabIndex={0} aria-pressed={selectedNode}
-            aria-label={`${node.name}, ${group}`}
-            onClick={() => setSelected(id)} onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    setSelected(id);
-                }
-            }}>
-            <title>{node.name} · {group}</title>
-            <rect x={-111} y={-27} width={222} height={54} rx={9} />
-            <text y={-3} textAnchor="middle" className="graph-title">{short(node.name)}</text>
-            <text y={15} textAnchor="middle" className="graph-meta">{group} · {view.byCourse.get(id).length} sesiones</text>
-        </g>;
-    };
+function sessionCount(sessions) {
+    return sessions.length + (sessions.length === 1 ? ' sesión' : ' sesiones');
+}
+
+function GraphBranch({ view, title, neighbors, onSelect }) {
+    const [expanded, setExpanded] = useState(false);
+    const shown = expanded ? neighbors : neighbors.slice(0, 6);
+    return <section className="graph-branch">
+        <h4>{title}</h4>
+        <ul className="graph-links">
+            {shown.map(({ course, type }) => <li key={course.id} className={"edge-" + type}>
+                <button type="button" className="graph-node" onClick={() => onSelect(course.id)}>
+                    <strong>{course.name}</strong>
+                    <span>{view.rooms.get(course.group_id)?.name} · {sessionCount(view.byCourse.get(course.id))}</span>
+                    <small>{types[type]}</small>
+                </button>
+            </li>)}
+        </ul>
+        {neighbors.length > 6 && <button className="graph-more" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Ver menos' : 'Ver ' + (neighbors.length - 6) + ' más'}
+        </button>}
+    </section>;
+}
+
+function Graph({ view, room }) {
+    const [selected, setSelected] = useState(null);
+    const selectedHeading = useRef(null);
+    const focus = useMemo(() => coursesForGroup(view, room.group_id), [view, room.group_id]);
+    const course = view.courses.get(selected) ?? focus[0];
+    const neighbors = useMemo(() => course ? relatedCourses(view, course) : [], [view, course]);
+    if (!course) return <p className="visual-help">El grupo no tiene actividades en el horario.</p>;
+
+    const same = neighbors.filter(item => item.course.group_id === course.group_id);
+    const other = neighbors.filter(item => item.course.group_id !== course.group_id);
+    const branches = [
+        { title: 'Mismo grupo', neighbors: same },
+        { title: 'Otros grupos', neighbors: other },
+    ].filter(branch => branch.neighbors.length > 0);
+    const choices = new Map([...focus, course, ...neighbors.map(item => item.course)].map(item => [String(item.id), item]));
+    const teacher = course.teacherLabel || view.teachers.get(course.teacher_id)?.name || 'Docente por confirmar';
+    const sessions = view.byCourse.get(course.id);
+
+    function focusCourse(id) {
+        setSelected(id);
+        requestAnimationFrame(() => selectedHeading.current?.focus());
+    }
+
     return <>
         <div className="graph-intro">
-            <p>Selecciona una materia para ver sus sesiones y las materias con las que comparte recursos.</p>
-            <label className="field-inline">Materia
-                <select aria-label="Materia" className="course-select" value={selected} onChange={event => setSelected(Number(event.target.value))}>
-                    {ids.map(id => {
-                        const item = view.courses.get(id);
-                        return <option key={id} value={id}>{item.name}{item.group_id !== room.id ? ` · ${view.rooms.get(item.group_id)?.name}` : ''}</option>;
-                    })}
+            <p>Explora las actividades que comparten grupo, aula o docente.</p>
+            <label className="field-inline">Materia o actividad
+                <select className="course-select" value={String(course.id)} onChange={event => setSelected(choices.get(event.target.value).id)}>
+                    {[...choices.values()].map(item => <option key={item.id} value={String(item.id)}>
+                        {item.name}{item.group_id !== room.group_id ? ' · ' + view.rooms.get(item.group_id)?.name : ''}
+                    </option>)}
                 </select>
             </label>
         </div>
-        <div className="table-scroll graph-scroll" tabIndex={0} role="region" aria-label="Grafo de relaciones entre materias">
-            <svg viewBox={`0 0 900 ${height}`} aria-label="Cada nodo es una materia. Las líneas indican recursos en común.">
-                {plotted.map(({ id, type, x, y }) => <path key={id} className={`graph-edge edge-${type}`}
-                    d={`M${x} ${y} C${(x + 450) / 2} ${y}, ${(x + 450) / 2} ${middleY}, 450 ${middleY}`} />)}
-                {plotted.map(({ id, x, y }) => plotNode(id, x, y, false))}
-                {plotNode(selected, 450, middleY, true)}
-            </svg>
-        </div>
-        <Legend />
-        <div className="graph-details">
-            <div><h3>{course.name}</h3><p>{course.teacherLabel || teacher?.name || 'Docente sin indicar en Excel'}</p></div>
-            <ul>{[...view.byCourse.get(selected)].sort((a, b) => a.slot - b.slot)
-                .map(session => <li key={session.slot}>{describeSession(session)}</li>)}</ul>
+        <div className="graph-canvas" role="region" aria-label="Grafo de relaciones entre actividades">
+            <div className="graph-origin">
+                <h3 ref={selectedHeading} tabIndex={-1}>{course.name}</h3>
+                <p>{view.rooms.get(course.group_id)?.name} · {teacher}</p>
+                <details className="graph-sessions" key={course.id}>
+                    <summary>{sessionCount(sessions)}</summary>
+                    <ul>{sessions.toSorted((a, b) => a.slot - b.slot).map(session =>
+                        <li key={session.room_id + ':' + session.slot}>{describeSession(session)}</li>)}</ul>
+                </details>
+            </div>
+            {branches.length ? <div className="graph-branches" data-split={branches.length > 1}>
+                {branches.map(branch => <GraphBranch key={String(course.id) + branch.title} view={view} {...branch} onSelect={focusCourse} />)}
+            </div> : <p className="graph-empty">Esta actividad no comparte recursos con otras del horario.</p>}
         </div>
     </>;
 }
 
+function GroupMatrix({ view, groupId }) {
+    const relations = useMemo(() => courseRelations(view, groupId), [view, groupId]);
+    return relations.ids.length ? <Matrix view={view} relations={relations} />
+        : <p className="visual-help">El grupo no tiene actividades en el horario.</p>;
+}
+
 export default function ScheduleRelations({ view, room, mode }) {
-    const relations = useMemo(() => courseRelations(view, room.group_id), [view, room.group_id]);
-    return mode === 'graph'
-        ? <Graph view={view} relations={relations} room={room} />
-        : <Matrix view={view} relations={relations} />;
+    return mode === 'graph' ? <Graph view={view} room={room} /> : <GroupMatrix view={view} groupId={room.group_id} />;
 }

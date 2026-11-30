@@ -8,7 +8,7 @@ import { solveTimetable } from './genetic.mjs';
 import { auditSchedule, prepareTimetable } from './timetable.mjs';
 import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
 import { isCai, isEnglish, withGroupActivities } from '../frontend/src/utils/groupActivities.js';
-import { getExportRows, originalScheduleView } from '../frontend/src/utils/scheduleView.js';
+import { courseRelations, getExportRows, originalScheduleView, relatedCourses, scheduleView } from '../frontend/src/utils/scheduleView.js';
 
 const published = JSON.parse(readFileSync(new URL('../frontend/src/utils/iti2018-result.json', import.meta.url), 'utf8'));
 
@@ -23,6 +23,35 @@ test('las ocho tutorías históricas conservan sus franjas y se exportan con el 
     const exported = [...view.rooms.values()].flatMap(room => getExportRows(view, room).flat());
     assert.ok(!exported.some(cell => /\bcai\b/i.test(cell)));
     assert.equal(exported.filter(cell => cell === 'Tutoría').length, 8);
+});
+
+test('el grafo puede seguir las relaciones de otro grupo y reconoce las reservas y los traslapes', () => {
+    const view = scheduleView({
+        rooms: [101, 201].map(id => ({ id, group_id: id, name: String(id) })),
+        teachers: [{ id: 1, name: 'Docente A' }, { id: 2, name: 'Docente B' }],
+        courses: [
+            { id: 1, group_id: 101, teacher_id: 1, name: 'Redes' },
+            { id: 2, group_id: 201, teacher_id: 1, name: 'Programación' },
+            { id: 3, group_id: 201, teacher_id: 2, name: 'Física' },
+        ],
+    }, {
+        schedule: [
+            { course_id: 1, room_id: 101, start_slot: 0 },
+            { course_id: 2, room_id: 201, start_slot: 1 },
+            { course_id: 3, room_id: 201, start_slot: 1 },
+        ],
+        fixed: [{ room_id: 201, start_slot: 2, teacher_id: null, name: 'Inglés' }],
+    });
+    const initial = relatedCourses(view, view.courses.get(1));
+    assert.deepEqual(initial.map(({ course, type }) => [course.name, type]), [['Programación', 'teacher']]);
+    const follow = relatedCourses(view, initial[0].course);
+    assert.deepEqual(follow.map(({ course, type }) => [course.name, type]),
+        [['Redes', 'teacher'], ['Física', 'conflict'], ['Inglés', 'group']]);
+    const matrix = courseRelations(view, 201);
+    const english = follow.find(item => item.course.name === 'Inglés').course.id;
+    assert.equal(view.byCourse.get(english)[0].slot, 2);
+    assert.equal(matrix.edges.get(english).get(2), 'group');
+    assert.equal(matrix.edges.get(2).get(3), 'conflict');
 });
 
 test('cada materia tiene la misma carga que las celdas de ITI y se conservan todas las reservas', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronDown, CircleCheck, Download, Network, Table2, FileSpreadsheet, Dna, Sun, Moon } from 'lucide-react';
 import { DAYS, HOURS, TIME_SLOTS } from '../../../backend/calendar.mjs';
@@ -69,11 +69,18 @@ function WeeklySchedule({ view, room }) {
 function ExportMenu({ view, room }) {
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const menu = useRef(null);
     async function download(format, all) {
         setBusy(true);
         setError('');
         try {
             await exportSchedule(format, view, all ? [...view.rooms.values()] : [room]);
+            const activeMenu = menu.current;
+            if (activeMenu) {
+                const hadFocus = activeMenu.contains(document.activeElement);
+                activeMenu.open = false;
+                if (hadFocus) activeMenu.querySelector('summary')?.focus();
+            }
         } catch {
             setError('No se pudo descargar el archivo. Intenta de nuevo.');
         } finally {
@@ -81,7 +88,7 @@ function ExportMenu({ view, room }) {
         }
     }
     return <div className="export-control">
-        <details className="export-menu">
+        <details className="export-menu" ref={menu}>
             <summary className="action secondary"><Download size={17} /> {busy ? 'Preparando…' : 'Exportar'} <ChevronDown size={14} /></summary>
             <div className="export-options">
                 <button disabled={busy} onClick={() => download('xlsx', false)}>Grupo actual · Excel</button>
