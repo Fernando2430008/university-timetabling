@@ -12,9 +12,9 @@ function getAvailability(teacher) {
     ]));
 }
 
-export default function InstanceData({ mode, terms }) {
-    if (mode === 'personal') return <div className="personal-data"><Data terms={terms} /></div>;
-    const reference = referenceInstance(terms);
+export default function InstanceData({ mode, terms, groupCounts }) {
+    if (mode === 'personal') return <div className="personal-data"><Data terms={terms} groupCounts={groupCounts} /></div>;
+    const reference = referenceInstance(terms, groupCounts);
     const { teachers } = reference;
     const rooms = new Map(reference.rooms.map(room => [room.id, room.name]));
     return <>

@@ -16,7 +16,7 @@ function courseRecord(course) {
     }, courseTeachers(course));
 }
 
-const Data = ({ terms: cuatrimestres }) => {
+const Data = ({ terms: cuatrimestres, groupCounts }) => {
     const [activeTab, setActiveTab] = useState('teachers');
     const [teachers, setTeachers] = useState(storage.getTeachers);
     const [courses, setCourses] = useState(storage.getCourses);
@@ -581,7 +581,7 @@ const Data = ({ terms: cuatrimestres }) => {
                                     placeholder="Sin límite adicional" value={newCourse.max_per_day ?? ''}
                                     onChange={e => setNewCourse({ ...newCourse, max_per_day: e.target.value })} />
                             </label>
-                            <CourseTeachers course={newCourse} teachers={teachers} students={students} onChange={setNewCourse} />
+                            <CourseTeachers course={newCourse} teachers={teachers} students={students} groupCounts={groupCounts} onChange={setNewCourse} />
                             <button onClick={handleAddCourse} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center">
                                 <Plus size={18} className="mr-2" /> Agregar
                             </button>
@@ -742,7 +742,7 @@ const Data = ({ terms: cuatrimestres }) => {
                             )}
                         </div>
 
-                        <CourseTeachers course={editingCourse} teachers={teachers} students={students} onChange={setEditingCourse} />
+                        <CourseTeachers course={editingCourse} teachers={teachers} students={students} groupCounts={groupCounts} onChange={setEditingCourse} />
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Sesiones por Semana</label>
                             <input

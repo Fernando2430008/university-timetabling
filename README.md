@@ -26,6 +26,8 @@ La API recibe `POST /api/solve` con `teachers`, `rooms`, `courses` y, opcionalme
 
 El selector **Cuatrimestres** muestra los diez cuatrimestres en ambos conjuntos de datos. Marca o desmarca cada cuatrimestre para actualizar la selección al instante. La selección se guarda por conjunto de datos. El caso histórico aporta grupos de 1°, 2°, 4°, 5°, 7° y 8°. Los otros cuatrimestres se pueden configurar en Datos propios. La primera visita abre el segundo cuatrimestre, que encabeza la hoja ITI.
 
+En el mismo selector se define cuántos grupos se incluyen por cuatrimestre. El caso histórico ofrece los grupos que figuran en el archivo. **Datos propios** admite hasta 99 grupos por cuatrimestre y conserva el límite de 35 alumnos por aula.
+
 **Original de Excel** reproduce los 371 bloques de la hoja ITI con sus materias, docentes informados y franjas. La fila 14 contiene las sesiones de las 13:00 de ITI 2-3 e ITI 7-1. El texto de las celdas se conserva al exportar. La vista semanal normaliza la escritura de las horas y marca los recesos.
 
 **Algoritmo genético** redistribuye las 299 sesiones de materias y conserva 72 reservas, incluidas las ocho de CAI. El horario completo incluido tiene cero infracciones duras en las reglas comprobables. Al generar un subconjunto se incorpora a la población inicial el horario completo recortado a esos grupos y auditado de nuevo. Las gráficas reflejan la ejecución de la selección actual.

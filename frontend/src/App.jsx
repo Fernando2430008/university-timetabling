@@ -70,7 +70,7 @@ function Workspace() {
                             <Route path="/" element={<Schedule key={run.scope} run={run} />} />
                             <Route path="/schedule" element={<Navigate replace to="/" />} />
                             <Route path="/evolution" element={<Evolution run={run} />} />
-                            <Route path="/data" element={<InstanceData key={run.scope} mode={run.mode} terms={run.terms} />} />
+                            <Route path="/data" element={<InstanceData key={run.scope} mode={run.mode} terms={run.terms} groupCounts={run.groupCounts} />} />
                         </Routes>
                     </Suspense>
                 </main>

@@ -1,11 +1,14 @@
 import { DAYS, HOURS, TIME_SLOTS, isClassSlot } from '../../../backend/calendar.mjs';
 import { INITIAL_TEACHERS } from './initialData.js';
-import { GROUP_CAPACITY, teacherForGroup } from './teachingAssignments.js';
+import { GROUP_CAPACITY, MAX_GROUPS, personalGroupCount, teacherForGroup } from './teachingAssignments.js';
 import { OBSERVED_SLOTS, SOURCE_COURSES, SOURCE_GROUPS, SOURCE_NAMES, SOURCE_RESERVES } from './iti2018-data.js';
 
 import original from './iti2018-original.json' with { type: 'json' };
 export { original };
 export const REFERENCE_TERMS = [...new Set(SOURCE_GROUPS.map(([id]) => Math.floor(id / 100)))];
+export const REFERENCE_GROUP_COUNTS = Object.fromEntries(REFERENCE_TERMS.map(term => [
+    term, SOURCE_GROUPS.filter(([id]) => Math.floor(id / 100) === term).length,
+]));
 export const ACADEMIC_TERMS = Array.from({ length: 10 }, (_, index) => index + 1);
 
 export const SOURCE_NOTES = [
@@ -22,8 +25,11 @@ function nameGroup(id, prefix = '') {
     return `${prefix}${Math.floor(id / 100)}-${id % 100}`;
 }
 
-export function referenceInstance(terms = REFERENCE_TERMS) {
-    const groups = original.filter(group => terms.includes(Math.floor(group.id / 100)));
+export function referenceInstance(terms = REFERENCE_TERMS, groupCounts = {}) {
+    const groups = original.filter(group => {
+        const term = Math.floor(group.id / 100);
+        return terms.includes(term) && group.id % 100 <= (groupCounts[term] ?? REFERENCE_GROUP_COUNTS[term]);
+    });
     const rooms = groups.map(group => {
         const shift = SOURCE_GROUPS.find(([id]) => id === group.id)[1];
         const extra = group.lessons.flatMap(([, , slots]) => slots).filter(slot => shift === 'Vespertino' && slot % HOURS < 8);
@@ -48,7 +54,8 @@ export function referenceInstance(terms = REFERENCE_TERMS) {
             ])),
         };
     });
-    const courses = SOURCE_COURSES.filter(([, group]) => terms.includes(Math.floor(group / 100)))
+    const selectedGroups = new Set(rooms.map(room => room.group_id));
+    const courses = SOURCE_COURSES.filter(([, group]) => selectedGroups.has(group))
         .map(([sourceRow, group_id, name, teacher_id, weekly_sessions]) => {
             const room = rooms.find(item => item.id === group_id);
             const course = { id: group_id * 100 + sourceRow, sourceRow, group_id, name, teacher_id, weekly_sessions,
@@ -69,18 +76,24 @@ export function referenceInstance(terms = REFERENCE_TERMS) {
     return { teachers: teachers.filter(teacher => used.has(teacher.id)), rooms, courses, fixed };
 }
 
-export function personalInstance(studentsByQuarter, teachers, allCourses, constraints, terms = ACADEMIC_TERMS) {
+export function personalInstance(studentsByQuarter, teachers, allCourses, constraints, terms = ACADEMIC_TERMS, groupCounts = {}) {
     const rooms = [];
     const courses = [];
     for (const quarter of terms) {
         const count = Number(studentsByQuarter[quarter]) || 0;
-        if (count < 1) continue;
-        const groupCount = Math.ceil(count / GROUP_CAPACITY);
-        if (groupCount > 99) throw new Error(`El cuatrimestre ${quarter} supera el límite de 99 grupos.`);
         const quarterCourses = allCourses.filter(course => Number(course.cuatrimestre) === quarter);
+        if (!quarterCourses.length) continue;
+        const groupCount = personalGroupCount(count, groupCounts[quarter]);
+        if (!Number.isInteger(groupCount) || groupCount < 1 || groupCount > MAX_GROUPS) {
+            throw new Error(`El cuatrimestre ${quarter} admite entre 1 y ${MAX_GROUPS} grupos.`);
+        }
+        if (count > groupCount * GROUP_CAPACITY) {
+            throw new Error(`El cuatrimestre ${quarter} tiene ${count} alumnos. Selecciona al menos ${Math.ceil(count / GROUP_CAPACITY)} grupos para respetar el límite de ${GROUP_CAPACITY} por aula.`);
+        }
         for (let index = 1; index <= groupCount; index++) {
             const id = quarter * 100 + index;
-            const students = Math.min(GROUP_CAPACITY, count - (index - 1) * GROUP_CAPACITY);
+            const students = groupCounts[quarter] == null ? Math.min(GROUP_CAPACITY, count - (index - 1) * GROUP_CAPACITY)
+                : Math.floor(count / groupCount) + (index <= count % groupCount ? 1 : 0);
             rooms.push({ id, name: nameGroup(id), group_id: id, capacity: GROUP_CAPACITY, students, shift: 'Jornada completa' });
             for (const course of quarterCourses) {
                 courses.push({

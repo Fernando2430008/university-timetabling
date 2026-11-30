@@ -95,15 +95,15 @@ function ExportMenu({ view, room }) {
 }
 
 export default function Schedule({ run }) {
-    const { active, mode, terms, edition } = run;
+    const { active, mode, terms, edition, groupCounts } = run;
     const [roomId, setRoom] = useState(null);
     const [tab, setTab] = useState('calendar');
     const reference = mode === 'reference';
     const historical = reference && edition === 'original';
     const view = useMemo(() => {
-        if (historical) return originalScheduleView(terms);
+        if (historical) return originalScheduleView(terms, groupCounts);
         return active ? scheduleView(active.input, active.result) : null;
-    }, [historical, terms, active]);
+    }, [historical, terms, groupCounts, active]);
     const room = view?.rooms.get(roomId) ?? view?.rooms.values().next().value;
     const ShiftIcon = room?.shift === 'Vespertino' ? Moon : Sun;
     return <>
@@ -121,7 +121,7 @@ export default function Schedule({ run }) {
                 'Marca al menos un cuatrimestre en el selector para consultar o generar un horario.'}</p>
         </section> : !view ? <section className="panel empty-panel">
             <CalendarDays size={28} /><h2>{run.pending ? 'Generando horario' : 'Horario por generar'}</h2>
-            <p>{reference ? 'La búsqueda utiliza los grupos y las materias de los cuatrimestres activos.' : 'Registra alumnos, materias y disponibilidad en los cuatrimestres activos.'}</p>
+            <p>{reference ? 'La búsqueda utiliza los grupos y las materias de los cuatrimestres activos.' : 'Configura los grupos, las materias y la disponibilidad de los cuatrimestres activos.'}</p>
             {!run.pending && <button onClick={run.run} className="action primary">Generar selección</button>}
             {!reference && <Link to="/data" className="action secondary">Abrir datos</Link>}
         </section> : <>

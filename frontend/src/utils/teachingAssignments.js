@@ -1,4 +1,11 @@
+import { INITIAL_COURSES, INITIAL_TEACHERS } from './initialData.js';
+
 export const GROUP_CAPACITY = 35;
+export const MAX_GROUPS = 99;
+
+export function personalGroupCount(students, configured) {
+    return configured ?? Math.max(1, Math.ceil((Number(students) || 0) / GROUP_CAPACITY));
+}
 
 // Los catálogos anteriores guardaban un único teacher_id por materia.
 export function courseTeachers(course) {
@@ -43,5 +50,4 @@ export function withDefaultTeachers(courses, teachers, { onlyLegacyGaps = false 
         return withCourseTeachers(course, candidates.map(teacher => teacher.id));
     });
 }
-import { INITIAL_COURSES, INITIAL_TEACHERS } from './initialData.js';
 

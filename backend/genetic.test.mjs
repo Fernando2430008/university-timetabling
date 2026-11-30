@@ -96,6 +96,19 @@ test('la matrícula inactiva no genera grupos y se conserva para otro periodo', 
     assert.deepEqual(students, { 1: 36, 5: 25 });
 });
 
+test('la cantidad de grupos filtra la referencia y distribuye la matrícula en Datos propios', () => {
+    const historical = referenceInstance([2, 8], { 2: 1, 8: 1 });
+    assert.deepEqual(historical.rooms.map(room => room.id), [201, 801]);
+    const selected = new Set(historical.rooms.map(room => room.id));
+    assert.ok(historical.fixed.every(block => selected.has(block.room_id)));
+    assert.ok(historical.courses.every(course => selected.has(course.group_id)));
+    const course = { id: 1, name: 'Materia', teacher_id: 1, cuatrimestre: 10 };
+    const personal = personalInstance({ 10: 67 }, [], [course], [], [10], { 10: 3 });
+    assert.deepEqual(personal.rooms.map(room => [room.id, room.students]), [[1001, 23], [1002, 22], [1003, 22]]);
+    assert.equal(personalInstance({}, [], [course], [], [10], { 10: 2 }).rooms.length, 2);
+    assert.throws(() => personalInstance({ 10: 67 }, [], [course], [], [10], { 10: 1 }), /al menos 2 grupos/);
+});
+
 test('dos profesores comparten materia sin duplicar la carga por grupo ni empalmar sesiones repetidas', () => {
     const teachers = [
         { id: 1, name: 'Ana', available_slots: [0, 1, 2, 3] },

@@ -1,8 +1,8 @@
 import { DAYS, HOURS, TIME_SLOTS, slotDay } from '../../../backend/calendar.mjs';
 import { original, referenceInstance } from './instances.js';
 
-export function originalScheduleView(terms) {
-    const input = referenceInstance(terms);
+export function originalScheduleView(terms, groupCounts) {
+    const input = referenceInstance(terms, groupCounts);
     const view = scheduleView(input, { schedule: [], fixed: [] });
     view.original = true;
     view.courses.clear();
