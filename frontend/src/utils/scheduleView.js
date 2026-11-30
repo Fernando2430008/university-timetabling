@@ -1,5 +1,6 @@
 import { DAYS, HOURS, TIME_SLOTS, slotDay } from '../../../backend/calendar.mjs';
 import { original, referenceInstance } from './instances.js';
+import { isCai } from './groupActivities.js';
 
 export function originalScheduleView(terms, groupCounts) {
     const input = referenceInstance(terms, groupCounts);
@@ -15,15 +16,18 @@ export function originalScheduleView(terms, groupCounts) {
         group.lessons.forEach(([row, text, slots], index) => {
             const lines = text.trim().split('\n').map(line => line.trim()).filter(Boolean);
             const reversed = row === 37 && group.id === 401;
-            const name = lines[reversed ? 1 : 0];
+            const sourceName = lines[reversed ? 1 : 0];
+            const tutoring = isCai(sourceName);
+            const name = tutoring ? 'Tutoría' : sourceName;
+            const raw = tutoring ? text.replace(/\bCAI\b/i, name) : text;
             const teacher = lines[reversed ? 0 : 1] ?? '';
             const assignment = row === null
                 ? input.fixed.find(block => block.room_id === group.id && block.start_slot === slots[0])
                 : input.courses.find(course => course.sourceRow === row && course.group_id === group.id);
             const id = group.id * 1000 + index;
-            const course = { id, group_id: group.id, name, teacher_id: teacher ? assignment.teacher_id : null, teacherLabel: teacher };
+            const course = { id, group_id: group.id, name, teacher_id: assignment?.teacher_id ?? null, teacherLabel: teacher };
             view.courses.set(id, course);
-            const sessions = slots.map(slot => ({ name, teacher, raw: text, course_id: id, room_id: group.id, slot }));
+            const sessions = slots.map(slot => ({ name, teacher, raw, course_id: id, room_id: group.id, slot }));
             view.byCourse.set(id, sessions);
             for (const cell of sessions) view.byRoom.get(group.id).set(cell.slot, cell);
         });

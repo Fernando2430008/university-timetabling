@@ -8,8 +8,22 @@ import { solveTimetable } from './genetic.mjs';
 import { auditSchedule, prepareTimetable } from './timetable.mjs';
 import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
 import { isCai, isEnglish, withGroupActivities } from '../frontend/src/utils/groupActivities.js';
+import { getExportRows, originalScheduleView } from '../frontend/src/utils/scheduleView.js';
 
 const published = JSON.parse(readFileSync(new URL('../frontend/src/utils/iti2018-result.json', import.meta.url), 'utf8'));
+
+test('las ocho tutorías históricas conservan sus franjas y se exportan con el nombre actualizado', () => {
+    const view = originalScheduleView(REFERENCE_TERMS);
+    const entries = [...view.byRoom.values()].flatMap(cells => [...cells.values()]);
+    assert.equal(entries.length, 371);
+    const tutoring = entries.filter(cell => cell.name === 'Tutoría');
+    assert.equal(tutoring.length, 8);
+    assert.ok(tutoring.every(cell => original.find(group => group.id === cell.room_id).lessons
+        .some(([, text, slots]) => isCai(text.trim().split('\n')[0]) && slots.includes(cell.slot))));
+    const exported = [...view.rooms.values()].flatMap(room => getExportRows(view, room).flat());
+    assert.ok(!exported.some(cell => /\bcai\b/i.test(cell)));
+    assert.equal(exported.filter(cell => cell === 'Tutoría').length, 8);
+});
 
 test('cada materia tiene la misma carga que las celdas de ITI y se conservan todas las reservas', () => {
     const input = referenceInstance();

@@ -28,9 +28,9 @@ El selector **Cuatrimestres** muestra los diez cuatrimestres en ambos conjuntos 
 
 En el mismo selector se define cuántos grupos se incluyen por cuatrimestre. El caso histórico ofrece los grupos que figuran en el archivo. **Datos propios** admite hasta 99 grupos por cuatrimestre y conserva el límite de 35 alumnos por aula.
 
-**Original de Excel** reproduce los 371 bloques de la hoja ITI con sus materias, docentes informados y franjas. La fila 14 contiene las sesiones de las 13:00 de ITI 2-3 e ITI 7-1. El texto de las celdas se conserva al exportar. La vista semanal normaliza la escritura de las horas y marca los recesos.
+**Original de Excel** muestra los 371 bloques de la hoja ITI en sus franjas registradas y usa la etiqueta Tutoría para los ocho bloques correspondientes, también en la exportación. La fila 14 contiene las sesiones de las 13:00 de ITI 2-3 e ITI 7-1. La vista semanal normaliza la escritura de las horas y marca los recesos.
 
-**Algoritmo genético** programa 299 sesiones de materias y ocho tutorías, y conserva 64 reservas en la configuración inicial. **Datos → Inglés y tutoría por grupo** permite elegir cualquier profesor registrado para impartir una tutoría semanal. Los ocho grupos con CAI en el Excel tienen un tutor sugerido que se puede cambiar. El horario completo incluido tiene cero infracciones duras en las reglas comprobables. Al cambiar los grupos o las actividades, la población inicial puede aprovechar las sesiones de ese horario que siguen siendo compatibles.
+**Algoritmo genético** programa 299 sesiones de materias y ocho tutorías, y conserva 64 reservas en la configuración inicial. **Datos → Inglés y tutoría por grupo** permite elegir cualquier profesor registrado para impartir una tutoría semanal. Los ocho grupos con tutoría en la referencia incluyen un tutor sugerido que se puede cambiar. El horario completo incluido tiene cero infracciones duras en las reglas comprobables. Al cambiar los grupos o las actividades, la población inicial puede aprovechar las sesiones de ese horario que siguen siendo compatibles.
 
 En esa misma sección puedes incluir o quitar Inglés por grupo. En el caso histórico puedes editar o restaurar sus franjas reservadas. En **Datos propios** puedes limitar las franjas de Inglés del grupo. El generador respeta también la disponibilidad del docente asignado.
 

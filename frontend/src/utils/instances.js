@@ -15,7 +15,7 @@ export const SOURCE_NOTES = [
     'Matriz ITI aporta la carga y los docentes por grupo. La hoja ITI identifica a los docentes de las filas compartidas y recupera las seis sesiones de Lógica Computacional de ITI 2-1 y las seis de ITI 2-2.',
     'La disponibilidad se tomó del DOCX y del repositorio. Para Juan M. Ornelas se conservaron los bloques del lunes y martes de 14:55 y 15:50 registrados en Excel. Se excluyó el bloque de 14:00 de esos días porque el DOCX solo cubre hasta las 14:45.',
     'La fila 14 de ITI contiene cuatro sesiones de Matemáticas Discretas para ITI 2-3 y cinco de Graficación y Seminario para ITI 7-1. Esos grupos comienzan a las 13:00 en los días indicados.',
-    'El Excel registra bloques de Inglés, CAI, Valores del Ser y Habilidades del Pensamiento. La vista genética cambia CAI por Tutoría. Cuando falta el docente de una reserva, se comprueba la ocupación del grupo. En ITI 5-1 se respeta la asignación de Habilidades Organizacionales a Myriam registrada en la hoja ITI.',
+    'Inglés, Tutoría, Valores del Ser y Habilidades del Pensamiento tienen franjas en la referencia histórica. Cuando falta el docente de una reserva, se comprueba la ocupación del grupo. En ITI 5-1 se respeta la asignación de Habilidades Organizacionales a Myriam registrada en la hoja ITI.',
     'Cada grupo tiene un aula virtual. El Excel no especifica salones físicos ni matrículas por grupo.',
 ];
 
