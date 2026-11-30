@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ACADEMIC_TERMS, referenceInstance, REFERENCE_TERMS, personalInstance, original } from '../frontend/src/utils/instances.js';
-import { INITIAL_COURSES, INITIAL_TEACHERS } from '../frontend/src/utils/initialData.js';
+import { INITIAL_COURSES, INITIAL_TEACHERS, TERM_WEEKS } from '../frontend/src/utils/initialData.js';
+import { updateStoredCurriculum } from '../frontend/src/utils/curriculum.js';
 import { solveTimetable } from './genetic.mjs';
 import { auditSchedule, prepareTimetable } from './timetable.mjs';
 import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
@@ -128,6 +129,39 @@ test('el catálogo completo tiene docentes y recupera las asignaciones faltantes
     const restored = withDefaultTeachers(custom, INITIAL_TEACHERS, { onlyLegacyGaps: true });
     assert.deepEqual(restored.map(courseTeachers), [[30], [], [2], []]);
     assert.deepEqual(withDefaultTeachers([course], [{ id: 30, name: 'Otra persona' }]).map(courseTeachers), [[]]);
+});
+
+test('las cargas del mapa curricular de 2024 corresponden a quince semanas en los diez cuatrimestres', () => {
+    const expectedHours = [
+        [75, 60, 105, 60, 90, 60, 75],
+        [75, 60, 90, 75, 75, 75, 75],
+        [75, 60, 60, 90, 75, 105, 60],
+        [75, 60, 75, 75, 75, 90, 75],
+        [75, 60, 75, 90, 75, 90, 60],
+        [600],
+        [75, 60, 60, 90, 60, 90, 90],
+        [75, 75, 60, 75, 75, 90, 75],
+        [75, 75, 60, 90, 75, 90, 60],
+        [600],
+    ];
+    assert.equal(TERM_WEEKS, 15);
+    assert.deepEqual(ACADEMIC_TERMS.map(term => INITIAL_COURSES.filter(course => course.cuatrimestre === term)
+        .map(course => course.curriculum_hours)), expectedHours);
+    assert.ok(INITIAL_COURSES.every(course => course.weekly_sessions * TERM_WEEKS === course.curriculum_hours));
+});
+
+test('el catálogo guardado corrige cargas anteriores y conserva las ediciones personales', () => {
+    const calculus = { id: 17, cuatrimestre: 3, name: 'Cálculo Integral', weekly_sessions: 6, teacher_ids: [4, 5], max_per_day: 6 };
+    const elective = { id: 49, cuatrimestre: 8, name: 'Optativa II', weekly_sessions: 6 };
+    const custom = { ...calculus, cuatrimestre: 2 };
+    const [corrected, renamed, rescheduled, untouched] = updateStoredCurriculum([
+        calculus, elective, { ...calculus, weekly_sessions: 7 }, custom,
+    ]);
+    assert.deepEqual(corrected, { ...calculus, weekly_sessions: 4, curriculum_hours: 60, max_per_day: 4 });
+    assert.equal(renamed.name, 'Optativa II: Programación Móvil Avanzada');
+    assert.equal(rescheduled.weekly_sessions, 7);
+    assert.equal(untouched, custom);
+    assert.deepEqual(updateStoredCurriculum([corrected, renamed]), [corrected, renamed]);
 });
 
 test('la matrícula inactiva no genera grupos y se conserva para otro periodo', () => {

@@ -36,11 +36,15 @@ En esa misma sección puedes incluir o quitar Inglés por grupo. En el caso hist
 
 La disponibilidad parte de [Disponibilidad de horarios.docx](Disponibilidad%20de%20horarios.docx) y de las franjas del caso ITI. Para los bloques históricos cuyo docente se desconoce se comprueba la ocupación del grupo. Las aulas históricas son virtuales. La sección **Datos** detalla los criterios.
 
-## Reglas y evolución
+## Catálogo predefinido
+
+El catálogo de **Datos propios → Datos → Materias** muestra los diez cuatrimestres y permite filtrarlos sin cambiar los grupos que se van a programar. Los predefinidos siguen el mapa curricular de Ingeniería en Tecnologías de la Información e Innovación Digital vigente desde septiembre de 2024. Cada materia conserva las horas del mapa y su carga semanal se calcula dividiéndolas entre 15. Cada hora curricular se programa como una sesión del horario. Los cuatrimestres con materias suman 525 horas (35 sesiones por semana) y cada estadía suma 600 horas (40 por semana).
 
 En **Datos propios → Datos**, las fichas de profesores muestran las materias de todos los cuatrimestres. Las 58 materias del catálogo predefinido incluyen docente. Raquel está asignada a Estadía TSU y Said P. Martagón a Estadía Ingeniería. Para el plan editable se proponen Juan M. Ornelas en Evaluación de Proyectos de Tecnología y Omar Jasso Luna en Ciencia de Datos.
 
 En **Materias** se eligen los docentes y la carga semanal de cada grupo. Si hay varios docentes, se alternan por número de grupo o se asignan manualmente. Un docente puede atender varios grupos en franjas distintas. El campo **Máximo por día** permite limitar las repeticiones de una materia en un grupo. Al dejarlo vacío, las sesiones semanales pueden coincidir en un mismo día, cada una en una franja disponible.
+
+## Reglas y evolución
 
 El cromosoma guarda una combinación de franja y aula por sesión. La población inicial coloca primero las sesiones con menos opciones. Cada generación aplica selección por torneo, cruce por materia, mutación, reparación y elitismo. El motor compara primero el total de infracciones duras y luego el de rachas docentes.
 

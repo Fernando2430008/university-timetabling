@@ -168,6 +168,10 @@ a { color: var(--blue); text-underline-offset: .16em; }
 .availability-slot { display: block; padding: 6px; color: #536662; text-align: center; font-size: .82rem; }
 .availability-slot.available { background: #dff4e9; color: #1b654b; font-weight: 650; }
 .personal-data { overflow-x: auto; }
+.catalog-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.catalog-toolbar p { color: var(--muted); font-size: .85rem; }
+.catalog-table { min-width: 700px; }
+.catalog-table th, .catalog-table td { padding-inline: 8px; }
 .teaching-hint, .group-teachers p, .course-limit small { color: var(--muted); font-size: .84rem; line-height: 1.45; }
 .teaching-hint { margin: 0 0 .65rem; }
 .course-teachers { flex: 1 1 100%; min-width: 0; }

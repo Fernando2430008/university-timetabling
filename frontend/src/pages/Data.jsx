@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { storage } from '../utils/storage';
-import { INITIAL_COURSES, INITIAL_TEACHERS } from '../utils/initialData';
+import { INITIAL_COURSES, INITIAL_TEACHERS, TERM_WEEKS } from '../utils/initialData';
+import { ACADEMIC_TERMS } from '../utils/instances';
+import { findPresetCourse } from '../utils/curriculum';
 import { Plus, Trash2, Edit2, X, RefreshCw } from 'lucide-react';
 import AvailabilityGrid from '../components/AvailabilityGrid';
 import CourseTeachers from '../components/CourseTeachers';
@@ -11,10 +13,12 @@ import Swal from 'sweetalert2';
 const blankCourse = { name: '', cuatrimestre: '', weekly_sessions: '', max_per_day: '', teacher_ids: [] };
 
 function courseRecord(course) {
-    return withCourseTeachers({
+    const record = withCourseTeachers({
         ...course, cuatrimestre: Number(course.cuatrimestre), weekly_sessions: Number(course.weekly_sessions),
         max_per_day: course.max_per_day ? Number(course.max_per_day) : null,
     }, courseTeachers(course));
+    if (!findPresetCourse(record)) delete record.curriculum_hours;
+    return record;
 }
 
 const Data = ({ terms: cuatrimestres, groupCounts }) => {
@@ -22,9 +26,10 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
     const [teachers, setTeachers] = useState(storage.getTeachers);
     const [courses, setCourses] = useState(storage.getCourses);
     const [students, setStudents] = useState(storage.getStudents);
+    const [catalogTerm, setCatalogTerm] = useState('');
 
-    // Cuatrimestres disponibles
-    const activeCourses = courses.filter(course => cuatrimestres.includes(Number(course.cuatrimestre)));
+    const displayedCourses = courses.filter(course => !catalogTerm || Number(course.cuatrimestre) === Number(catalogTerm))
+        .sort((first, second) => first.cuatrimestre - second.cuatrimestre || first.id - second.id);
 
     // Form states
     const [newTeacher, setNewTeacher] = useState({ name: '', assignedCourses: [], availability: {} });
@@ -324,7 +329,10 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
 
         if (!result.isConfirmed) return;
 
-        const current = new Map(courses.map(course => [course.id, course]));
+        const current = new Map(courses.flatMap(course => {
+            const preset = findPresetCourse(course);
+            return preset ? [[preset.id, course]] : [];
+        }));
         const updatedCourses = withDefaultTeachers(INITIAL_COURSES, teachers).map(course => {
             const existing = current.get(course.id);
             return existing ? withCourseTeachers({ ...course, group_teachers: existing.group_teachers }, courseTeachers(existing)) : course;
@@ -560,6 +568,18 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
 
                 {activeTab === 'courses' && (
                     <div>
+                        <div className="catalog-toolbar">
+                            <div>
+                                <h3 className="text-lg font-semibold">Catálogo de materias</h3>
+                                <p>Plan ITI de septiembre de 2024 · {TERM_WEEKS} semanas por cuatrimestre.</p>
+                            </div>
+                            <label className="field-inline">Ver cuatrimestre
+                                <select value={catalogTerm} onChange={event => setCatalogTerm(event.target.value)}>
+                                    <option value="">Todos</option>
+                                    {ACADEMIC_TERMS.map(term => <option key={term} value={term}>{term}°</option>)}
+                                </select>
+                            </label>
+                        </div>
                         <div className="flex gap-4 mb-6 flex-wrap">
                             <input
                                 type="text" placeholder="Nombre de la Materia" className="border p-2 rounded flex-1"
@@ -571,7 +591,7 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
                                 onChange={e => setNewCourse({ ...newCourse, cuatrimestre: e.target.value })}
                             >
                                 <option value="">Cuatrimestre</option>
-                                {cuatrimestres.map(c => (
+                                {ACADEMIC_TERMS.map(c => (
                                     <option key={c} value={c}>
                                         {c}° Cuatrimestre
                                     </option>
@@ -598,19 +618,20 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
                                 <RefreshCw size={18} className="mr-2" /> Predefinidas
                             </button>
                         </div>
-                        <table className="w-full">
+                        <div className="table-scroll"><table className="w-full catalog-table">
                             <thead>
                                 <tr className="text-left text-gray-500 border-b">
                                     <th className="pb-2">ID</th>
                                     <th className="pb-2">Materia</th>
                                     <th className="pb-2">Cuatrimestre</th>
+                                    <th className="pb-2">Horas del plan</th>
                                     <th className="pb-2">Sesiones/Semana</th>
                                     <th className="pb-2">Docentes</th>
                                     <th className="pb-2">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {Array.isArray(courses) && activeCourses.map(c => (
+                                {displayedCourses.map(c => (
                                     <tr key={c.id} className="border-b last:border-0">
                                         <td className="py-3">{c.id}</td>
                                         <td className="py-3 font-medium">{c.name}</td>
@@ -619,6 +640,7 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
                                                 {c.cuatrimestre}° Cuatrimestre
                                             </span>
                                         </td>
+                                        <td className="py-3">{c.curriculum_hours != null ? `${c.curriculum_hours} h` : '—'}</td>
                                         <td className="py-3">{c.weekly_sessions || c.duration || 1} sesiones</td>
                                         <td className="py-3">{courseTeachers(c).map(id => teachers.find(t => t.id === id)?.name).filter(Boolean).join(', ') || 'Por asignar'}</td>
                                         <td className="py-3">
@@ -634,7 +656,8 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></div>
+                        {displayedCourses.length === 0 && <p className="mt-3 text-sm">No hay materias en esta selección.</p>}
                     </div>
                 )}
             </div>
@@ -734,7 +757,7 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
                                 onChange={e => setEditingCourse({ ...editingCourse, cuatrimestre: e.target.value })}
                             >
                                 <option value="">Seleccionar Cuatrimestre</option>
-                                {cuatrimestres.map(c => (
+                                {ACADEMIC_TERMS.map(c => (
                                     <option key={c} value={c}>
                                         {c}° Cuatrimestre
                                     </option>

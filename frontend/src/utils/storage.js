@@ -1,6 +1,7 @@
 import { INITIAL_COURSES, INITIAL_TEACHERS } from './initialData';
 import { withDefaultTeachers } from './teachingAssignments.js';
 import { isCai } from './groupActivities.js';
+import { updateStoredCurriculum } from './curriculum.js';
 
 const STORAGE_KEYS = {
     TEACHERS: 'utp_teachers',
@@ -57,7 +58,7 @@ export const storage = {
     getCourses: () => {
         try {
             const stored = localStorage.getItem(STORAGE_KEYS.COURSES);
-            return stored ? withDefaultTeachers(JSON.parse(stored).filter(course => !isCai(course.name)),
+            return stored ? withDefaultTeachers(updateStoredCurriculum(JSON.parse(stored).filter(course => !isCai(course.name))),
                 storage.getTeachers(), { onlyLegacyGaps: true })
                 : withDefaultTeachers(INITIAL_COURSES, storage.getTeachers());
         } catch (e) {
