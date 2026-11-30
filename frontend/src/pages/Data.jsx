@@ -84,7 +84,7 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
 
     const validateCourse = (course) => {
         if (isCai(course.name)) {
-            Swal.fire({ icon: 'error', title: 'Tutoría por grupo', text: 'Asigna un tutor en la sección Tutoría por grupo de Datos.' });
+            Swal.fire({ icon: 'error', title: 'Tutoría por grupo', text: 'Asigna un tutor en la sección Inglés y tutoría por grupo de Datos.' });
             return false;
         }
         // Required fields

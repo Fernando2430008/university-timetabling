@@ -6,7 +6,7 @@ import { INITIAL_COURSES, INITIAL_TEACHERS } from '../frontend/src/utils/initial
 import { solveTimetable } from './genetic.mjs';
 import { auditSchedule, prepareTimetable } from './timetable.mjs';
 import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
-import { isCai, withGroupActivities } from '../frontend/src/utils/groupActivities.js';
+import { isCai, isEnglish, withGroupActivities } from '../frontend/src/utils/groupActivities.js';
 
 const published = JSON.parse(readFileSync(new URL('../frontend/src/utils/iti2018-result.json', import.meta.url), 'utf8'));
 
@@ -75,6 +75,32 @@ test('la tutoría puede usar a un docente que no imparte otras materias en el gr
     const result = solveTimetable(personal);
     assert.equal(result.status, 'solved');
     assert.equal(result.schedule[0].start_slot, 0);
+    assert.equal(result.audit.hardTotal, 0);
+});
+
+test('Inglés histórico puede moverse o quitarse sin modificar las reservas de otros grupos', () => {
+    const source = referenceInstance();
+    const previous = source.fixed.filter(block => block.room_id === 202 && isEnglish(block.name));
+    const slots = [0, ...previous.slice(1).map(block => block.start_slot)];
+    const input = withGroupActivities(source, { 202: { englishSlots: slots }, 203: { englishEnabled: false } }, true);
+    assert.deepEqual(input.fixed.filter(block => block.room_id === 202 && isEnglish(block.name)).map(b => b.start_slot), slots);
+    assert.ok(input.teachers.find(t => t.id === previous[0].teacher_id).available_slots.includes(0));
+    assert.ok(!input.fixed.some(block => block.room_id === 203 && isEnglish(block.name)));
+    assert.deepEqual(input.fixed.filter(block => block.room_id === 201), source.fixed.filter(block => block.room_id === 201));
+    const result = solveTimetable(input, undefined, published.schedule);
+    assert.equal(result.status, 'solved');
+    assert.equal(result.audit.hardTotal, 0);
+});
+
+test('Inglés en Datos propios respeta las franjas del grupo y del docente', () => {
+    const teachers = [{ id: 1, name: 'Docente', available_slots: [1, 2, 3] }];
+    const course = { id: 8, name: 'INGLÉS II', teacher_id: 1, cuatrimestre: 2, weekly_sessions: 2 };
+    const raw = personalInstance({}, teachers, [course], [], [2], { 2: 2 });
+    const input = withGroupActivities(raw, { 201: { englishSlots: [0, 1, 2] }, 202: { englishEnabled: false } });
+    assert.equal(input.courses.length, 1);
+    const result = solveTimetable(input);
+    assert.equal(result.status, 'solved');
+    assert.deepEqual(result.schedule.map(assignment => assignment.start_slot).sort(), [1, 2]);
     assert.equal(result.audit.hardTotal, 0);
 });
 

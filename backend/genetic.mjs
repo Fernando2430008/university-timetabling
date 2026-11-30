@@ -143,18 +143,30 @@ export function solveTimetable(input, onProgress = () => {}, initialSchedule = [
         fill(individual, indexes, index % 3 === 0 ? 0.15 : 0.8);
         return individual;
     });
-    if (initialSchedule.length === events.length && auditSchedule(model, initialSchedule).hardTotal === 0) {
+    if (initialSchedule.length) {
         const known = createIndividual(model);
         const byCourse = new Map();
         for (const assignment of initialSchedule) {
             if (!byCourse.has(assignment.course_id)) byCourse.set(assignment.course_id, []);
             byCourse.get(assignment.course_id).push(assignment);
         }
+        const missing = [];
         events.forEach((course, index) => {
-            const assignment = byCourse.get(course.id).pop();
-            known.set(index, course.options.find(option => option.slot === assignment.start_slot && option.room === assignment.room_id));
+            const candidates = byCourse.get(course.id);
+            while (candidates?.length) {
+                const assignment = candidates.pop();
+                const option = course.options.find(option => option.slot === assignment.start_slot && option.room === assignment.room_id);
+                if (option && known.hardCost(course, option) === 0) {
+                    known.set(index, option);
+                    return;
+                }
+            }
+            missing.push(index);
         });
-        population[population.length - 1] = known;
+        if (missing.length < events.length) {
+            if (missing.length) fill(known, missing, 0.8);
+            population[population.length - 1] = known;
+        }
     }
     population.sort(compare);
 

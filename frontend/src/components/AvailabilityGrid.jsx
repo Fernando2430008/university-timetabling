@@ -1,7 +1,8 @@
 import React from 'react';
 import { DAYS, TIME_SLOTS as HOURS } from '../../../backend/calendar.mjs';
 
-const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly = false }) => {
+const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly = false,
+    allowedSlots, title = 'Horario de Disponibilidad', hint = 'Selecciona las franjas en las que puede impartir clase.' }) => {
     const toggleSlot = (day, hour) => {
         if (disabled) return;
 
@@ -14,7 +15,7 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly =
 
     return (
         <div className="border rounded-lg p-4 bg-gray-50">
-            <div className="text-sm font-medium text-gray-700 mb-3">Horario de Disponibilidad</div>
+            <div className="text-sm font-medium text-gray-700 mb-3">{title}</div>
             <div className="overflow-x-auto">
                 <table className="min-w-full border-collapse">
                     <thead>
@@ -28,14 +29,14 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly =
                         </tr>
                     </thead>
                     <tbody>
-                        {HOURS.map(hour => {
+                        {HOURS.map((hour, hourIndex) => {
                             const isBreak = hour.includes('(Receso)');
                             return (
                                 <tr key={hour} className={isBreak ? 'bg-gray-100' : ''}>
                                     <td className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600 sticky left-0 z-10">
                                         {hour}
                                     </td>
-                                    {DAYS.map(day => (
+                                    {DAYS.map((day, dayIndex) => (
                                         <td key={`${day}-${hour}`} className={`border border-gray-300 p-0 ${isBreak ? 'bg-gray-200' : ''}`}>
                                             {!isBreak && (readOnly ? (
                                                 <span className={isSlotSelected(day, hour) ? 'availability-slot available' : 'availability-slot'}>
@@ -45,11 +46,11 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly =
                                                 <button
                                                     type="button"
                                                     onClick={() => toggleSlot(day, hour)}
-                                                    disabled={disabled}
+                                                    disabled={disabled || (allowedSlots != null && !allowedSlots.includes(dayIndex * HOURS.length + hourIndex))}
                                                     className={`w-full h-8 transition-colors ${isSlotSelected(day, hour)
                                                         ? 'bg-green-500 hover:bg-green-600'
                                                         : 'bg-white hover:bg-gray-100'
-                                                        } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                                    } disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-60`}
                                                     aria-label={`${day} ${hour}`}
                                                     aria-pressed={isSlotSelected(day, hour)}
                                                 />
@@ -62,7 +63,7 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly =
                     </tbody>
                 </table>
             </div>
-            {!readOnly && <p className="mt-2 text-sm">Selecciona las franjas en las que puede impartir clase.</p>}
+            {!readOnly && hint && <p className="mt-2 text-sm">{hint}</p>}
         </div>
     );
 };
