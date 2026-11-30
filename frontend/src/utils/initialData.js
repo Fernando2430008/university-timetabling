@@ -1,3 +1,7 @@
+import { DAYS, TIME_SLOTS } from '../../../backend/calendar.mjs';
+
+export { TIME_SLOTS };
+
 export const INITIAL_COURSES = [
     // 1er Cuatrimestre
     { id: 1, name: "Inglés I", cuatrimestre: 1, weekly_sessions: 5, teacher_id: null },
@@ -77,28 +81,6 @@ export const INITIAL_COURSES = [
     // 10mo Cuatrimestre
     { id: 58, name: "Estadía Ingeniería", cuatrimestre: 10, weekly_sessions: 40, teacher_id: null },
 ];
-
-export const TIME_SLOTS = [
-    "07:00 - 07:55",
-    "07:55 - 08:50",
-    "08:50 - 09:45",
-    "09:45 - 10:40",
-    "10:40 - 11:10 (Receso)", // Break
-    "11:10 - 12:05",
-    "12:05 - 13:00",
-    "13:00 - 13:55",
-    "13:55 - 14:00 (Receso)", // Break
-    "14:00 - 14:55",
-    "14:55 - 15:50",
-    "15:50 - 16:45",
-    "16:45 - 17:40",
-    "17:40 - 18:00 (Receso)", // Break
-    "18:00 - 18:55",
-    "18:55 - 19:50",
-    "19:50 - 20:45"
-];
-
-const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 
 // Helper function to create availability from time ranges per day
 // Time slots reference:
@@ -454,7 +436,7 @@ export const INITIAL_TEACHERS = [
     {
         id: 9,
         name: "Juan M. Ornelas",
-        assignedCourses: [39, 46], // Formulación, Gestión, Evaluación de Proyectos
+        assignedCourses: [39, 46, 53], // Formulación, Gestión y Evaluación de Proyectos
         availability: AVAILABILITY_JUAN_M
     },
     {
@@ -520,7 +502,7 @@ export const INITIAL_TEACHERS = [
     {
         id: 20,
         name: "Omar Jasso Luna",
-        assignedCourses: [19, 33], // Bases de Datos, Bases de Datos Avanzadas
+        assignedCourses: [19, 33, 54], // Bases de Datos, Bases de Datos Avanzadas y Ciencia de Datos (sugerencia)
         availability: AVAILABILITY_OMAR
     },
     {
@@ -580,13 +562,13 @@ export const INITIAL_TEACHERS = [
     {
         id: 30,
         name: "Raquel",
-        assignedCourses: [53], // Estadía TSU
+        assignedCourses: [36], // Estadía TSU
         availability: AVAILABILITY_RAQUEL
     },
     {
         id: 31,
         name: "Said P. Martagón",
-        assignedCourses: [54], // Estadía Ingeniería
+        assignedCourses: [58], // Estadía Ingeniería
         availability: AVAILABILITY_SAID
     }
 ];

@@ -1,4 +1,5 @@
 import { INITIAL_COURSES, INITIAL_TEACHERS } from './initialData';
+import { withDefaultTeachers } from './teachingAssignments.js';
 
 const STORAGE_KEYS = {
     TEACHERS: 'utp_teachers',
@@ -9,6 +10,24 @@ const STORAGE_KEYS = {
     STUDENTS: 'utp_students',
     SCHEDULE_ROOMS: 'utp_schedule_rooms'
 };
+
+const inputKeys = new Set([STORAGE_KEYS.TEACHERS, STORAGE_KEYS.COURSES, STORAGE_KEYS.STUDENTS, STORAGE_KEYS.CONSTRAINTS]);
+function saveInput(key, data) {
+    localStorage.setItem(key, JSON.stringify(data));
+    window.dispatchEvent(new Event('iti-personal-data'));
+}
+
+export function onPersonalDataChange(callback) {
+    const fromOtherTab = event => {
+        if (event.storageArea === localStorage && (event.key === null || inputKeys.has(event.key))) callback();
+    };
+    window.addEventListener('iti-personal-data', callback);
+    window.addEventListener('storage', fromOtherTab);
+    return () => {
+        window.removeEventListener('iti-personal-data', callback);
+        window.removeEventListener('storage', fromOtherTab);
+    };
+}
 
 // Inicializar estudiantes por cuatrimestre con valores por defecto
 const getDefaultStudents = () => {
@@ -29,7 +48,7 @@ export const storage = {
             return INITIAL_TEACHERS;
         }
     },
-    setTeachers: (data) => localStorage.setItem(STORAGE_KEYS.TEACHERS, JSON.stringify(data)),
+    setTeachers: (data) => saveInput(STORAGE_KEYS.TEACHERS, data),
 
     getRooms: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.ROOMS) || '[]'),
     setRooms: (data) => localStorage.setItem(STORAGE_KEYS.ROOMS, JSON.stringify(data)),
@@ -37,22 +56,23 @@ export const storage = {
     getCourses: () => {
         try {
             const stored = localStorage.getItem(STORAGE_KEYS.COURSES);
-            return stored ? JSON.parse(stored) : INITIAL_COURSES;
+            return stored ? withDefaultTeachers(JSON.parse(stored), storage.getTeachers(), { onlyLegacyGaps: true })
+                : withDefaultTeachers(INITIAL_COURSES, storage.getTeachers());
         } catch (e) {
             console.error("Error parsing courses from storage", e);
-            return INITIAL_COURSES;
+            return withDefaultTeachers(INITIAL_COURSES, storage.getTeachers());
         }
     },
-    setCourses: (data) => localStorage.setItem(STORAGE_KEYS.COURSES, JSON.stringify(data)),
+    setCourses: (data) => saveInput(STORAGE_KEYS.COURSES, data),
 
     getConstraints: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.CONSTRAINTS) || '[]'),
-    setConstraints: (data) => localStorage.setItem(STORAGE_KEYS.CONSTRAINTS, JSON.stringify(data)),
+    setConstraints: (data) => saveInput(STORAGE_KEYS.CONSTRAINTS, data),
 
     getSchedule: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.SCHEDULE) || 'null'),
     setSchedule: (data) => localStorage.setItem(STORAGE_KEYS.SCHEDULE, JSON.stringify(data)),
 
     getStudents: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.STUDENTS) || JSON.stringify(getDefaultStudents())),
-    setStudents: (data) => localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(data)),
+    setStudents: (data) => saveInput(STORAGE_KEYS.STUDENTS, data),
 
     getScheduleRooms: () => JSON.parse(localStorage.getItem(STORAGE_KEYS.SCHEDULE_ROOMS) || '[]'),
     setScheduleRooms: (data) => localStorage.setItem(STORAGE_KEYS.SCHEDULE_ROOMS, JSON.stringify(data)),

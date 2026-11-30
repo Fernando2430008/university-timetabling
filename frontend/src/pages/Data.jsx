@@ -1,22 +1,33 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { storage } from '../utils/storage';
 import { INITIAL_COURSES, INITIAL_TEACHERS } from '../utils/initialData';
 import { Plus, Trash2, Edit2, X, RefreshCw } from 'lucide-react';
 import AvailabilityGrid from '../components/AvailabilityGrid';
+import CourseTeachers from '../components/CourseTeachers';
+import { courseTeachers, setTeacherCourses, withCourseTeachers, withDefaultTeachers } from '../utils/teachingAssignments';
 import Swal from 'sweetalert2';
 
-const Data = () => {
+const blankCourse = { name: '', cuatrimestre: '', weekly_sessions: '', max_per_day: '', teacher_ids: [] };
+
+function courseRecord(course) {
+    return withCourseTeachers({
+        ...course, cuatrimestre: Number(course.cuatrimestre), weekly_sessions: Number(course.weekly_sessions),
+        max_per_day: course.max_per_day ? Number(course.max_per_day) : null,
+    }, courseTeachers(course));
+}
+
+const Data = ({ terms: cuatrimestres }) => {
     const [activeTab, setActiveTab] = useState('teachers');
-    const [teachers, setTeachers] = useState([]);
-    const [courses, setCourses] = useState([]);
-    const [students, setStudents] = useState({});
+    const [teachers, setTeachers] = useState(storage.getTeachers);
+    const [courses, setCourses] = useState(storage.getCourses);
+    const [students, setStudents] = useState(storage.getStudents);
 
     // Cuatrimestres disponibles
-    const cuatrimestres = Array.from({ length: 10 }, (_, i) => i + 1);
+    const activeCourses = courses.filter(course => cuatrimestres.includes(Number(course.cuatrimestre)));
 
     // Form states
     const [newTeacher, setNewTeacher] = useState({ name: '', assignedCourses: [], availability: {} });
-    const [newCourse, setNewCourse] = useState({ name: '', cuatrimestre: '', weekly_sessions: '', teacher_id: null });
+    const [newCourse, setNewCourse] = useState(blankCourse);
 
     // Edit states
     const [editingTeacher, setEditingTeacher] = useState(null);
@@ -27,27 +38,11 @@ const Data = () => {
     const [showCourseModal, setShowCourseModal] = useState(false);
     const [showAvailability, setShowAvailability] = useState(false);
 
-    // Subject input state
-    const [subjectInput, setSubjectInput] = useState('');
-
-    // Ref for subject input to maintain focus
-    const subjectInputRef = useRef(null);
-
     // Función para generar el siguiente ID automáticamente
     const getNextId = (items) => {
         if (items.length === 0) return 1;
         const maxId = Math.max(...items.map(item => item.id));
         return maxId + 1;
-    };
-
-    useEffect(() => {
-        refreshData();
-    }, []);
-
-    const refreshData = () => {
-        setTeachers(storage.getTeachers());
-        setCourses(storage.getCourses());
-        setStudents(storage.getStudents());
     };
 
     // Guardar cambios en alumnos por cuatrimestre
@@ -86,46 +81,7 @@ const Data = () => {
         return true;
     };
 
-    const validateRoom = (room, isEdit = false) => {
-        // Required fields
-        if (!room.name || !room.capacity) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Campos Requeridos',
-                text: 'El nombre y capacidad son obligatorios'
-            });
-            return false;
-        }
-
-        // Validate capacity is positive
-        const capacity = parseInt(room.capacity);
-        if (capacity <= 0 || isNaN(capacity)) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Capacidad Inválida',
-                text: 'La capacidad debe ser un número positivo'
-            });
-            return false;
-        }
-
-        // Check duplicate name (case-insensitive)
-        const duplicateName = rooms.find(r =>
-            r.name.toLowerCase().trim() === room.name.toLowerCase().trim() &&
-            (!isEdit || r.id !== room.id)
-        );
-        if (duplicateName) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Nombre Duplicado',
-                text: `Ya existe un aula con el nombre "${room.name}"`
-            });
-            return false;
-        }
-
-        return true;
-    };
-
-    const validateCourse = (course, isEdit = false) => {
+    const validateCourse = (course) => {
         // Required fields
         if (!course.name || !course.cuatrimestre || !course.weekly_sessions) {
             Swal.fire({
@@ -148,24 +104,22 @@ const Data = () => {
         }
 
         // Validate weekly_sessions is positive
-        const weeklySessions = parseInt(course.weekly_sessions);
-        if (weeklySessions <= 0 || isNaN(weeklySessions)) {
+        const weeklySessions = Number(course.weekly_sessions);
+        if (!Number.isInteger(weeklySessions) || weeklySessions < 1 || weeklySessions > 70) {
             Swal.fire({
                 icon: 'error',
                 title: 'Sesiones Semanales Inválidas',
-                text: 'Las sesiones por semana deben ser mayor a 0'
+                text: 'Ingresa entre 1 y 70 sesiones semanales.'
             });
             return false;
         }
-
-        // Validate not more than 5 sessions per week (Mon-Fri)
-        if (weeklySessions > 5) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Muchas Sesiones',
-                text: `${weeklySessions} sesiones por semana puede ser difícil de distribuir (máx recomendado: 5)`,
-                confirmButtonText: 'Continuar de todos modos'
-            });
+        if (course.max_per_day !== '' && course.max_per_day != null) {
+            const limit = Number(course.max_per_day);
+            if (!Number.isInteger(limit) || limit < 1 || limit > weeklySessions || limit > 14) {
+                Swal.fire({ icon: 'error', title: 'Revisa el máximo diario',
+                    text: `Elige entre 1 y ${Math.min(14, weeklySessions)} sesiones por día o deja el campo vacío.` });
+                return false;
+            }
         }
 
         return true;
@@ -176,18 +130,13 @@ const Data = () => {
 
         const newId = getNextId(teachers);
         const teacher = {
-            ...newTeacher,
+            name: newTeacher.name.trim(),
             id: newId,
             availability: newTeacher.availability || {}
         };
 
         // Update courses with new teacher assignment
-        const updatedCourses = courses.map(c => {
-            if (newTeacher.assignedCourses.includes(c.id)) {
-                return { ...c, teacher_id: newId };
-            }
-            return c;
-        });
+        const updatedCourses = setTeacherCourses(courses, newId, newTeacher.assignedCourses);
 
         const updatedTeachers = [...teachers, teacher];
 
@@ -209,19 +158,13 @@ const Data = () => {
 
 
     const handleAddCourse = () => {
-        if (!validateCourse(newCourse, false)) return;
+        if (!validateCourse(newCourse)) return;
 
         const newId = getNextId(courses);
-        const updated = [...courses, {
-            ...newCourse,
-            id: newId,
-            cuatrimestre: parseInt(newCourse.cuatrimestre),
-            weekly_sessions: parseInt(newCourse.weekly_sessions),
-            teacher_id: null // Initially no teacher assigned
-        }];
+        const updated = [...courses, courseRecord({ ...newCourse, id: newId })];
         storage.setCourses(updated);
         setCourses(updated);
-        setNewCourse({ name: '', cuatrimestre: '', weekly_sessions: '', teacher_id: null });
+        setNewCourse(blankCourse);
 
         Swal.fire({
             icon: 'success',
@@ -232,17 +175,6 @@ const Data = () => {
         });
     };
 
-    // Handle teacher selection in course form
-    const handleTeacherSelect = (teacherId, isEditing = false) => {
-        const teacher = teachers.find(t => t.id === parseInt(teacherId));
-        if (isEditing && editingCourse) {
-            setEditingCourse({ ...editingCourse, teacher_id: teacherId });
-        } else {
-            setNewCourse({ ...newCourse, teacher_id: teacherId });
-        }
-        // Teacher data is now available through the teacher object if needed
-    };
-
     const handleDelete = async (type, id) => {
         let itemName = '';
         let itemType = '';
@@ -251,10 +183,6 @@ const Data = () => {
             const teacher = teachers.find(t => t.id === id);
             itemName = teacher?.name || 'este profesor';
             itemType = 'Profesor';
-        } else if (type === 'rooms') {
-            const room = rooms.find(r => r.id === id);
-            itemName = room?.name || 'esta aula';
-            itemType = 'Aula';
         } else if (type === 'courses') {
             const course = courses.find(c => c.id === id);
             itemName = course?.name || 'esta materia';
@@ -278,19 +206,13 @@ const Data = () => {
             const updated = teachers.filter(t => t.id !== id);
 
             // Also unassign any courses assigned to this teacher
-            const updatedCourses = courses.map(c => {
-                if (c.teacher_id === id) {
-                    return { ...c, teacher_id: null };
-                }
-                return c;
-            });
+            const updatedCourses = setTeacherCourses(courses, id, []);
 
             storage.setTeachers(updated);
             setTeachers(updated);
 
             storage.setCourses(updatedCourses);
             setCourses(updatedCourses);
-        } else if (type === 'rooms') {
         } else if (type === 'courses') {
             const updated = courses.filter(c => c.id !== id);
             storage.setCourses(updated);
@@ -310,7 +232,7 @@ const Data = () => {
     const handleEditTeacher = (teacher) => {
         // Find courses currently assigned to this teacher
         const assignedCourseIds = courses
-            .filter(c => c.teacher_id === teacher.id)
+            .filter(c => courseTeachers(c).includes(teacher.id))
             .map(c => c.id);
 
         setEditingTeacher({
@@ -332,17 +254,7 @@ const Data = () => {
         } : t);
 
         // Update courses
-        const updatedCourses = courses.map(c => {
-            // If course is in the new assigned list -> assign to this teacher
-            if (editingTeacher.assignedCourses.includes(c.id)) {
-                return { ...c, teacher_id: editingTeacher.id };
-            }
-            // If course WAS assigned to this teacher but is NOT anymore -> unassign
-            if (c.teacher_id === editingTeacher.id && !editingTeacher.assignedCourses.includes(c.id)) {
-                return { ...c, teacher_id: null };
-            }
-            return c;
-        });
+        const updatedCourses = setTeacherCourses(courses, editingTeacher.id, editingTeacher.assignedCourses);
 
         storage.setTeachers(updatedTeachers);
         setTeachers(updatedTeachers);
@@ -364,20 +276,14 @@ const Data = () => {
 
     // Edit handlers for courses
     const handleEditCourse = (course) => {
-        setEditingCourse({ ...course });
+        setEditingCourse({ ...course, weekly_sessions: course.weekly_sessions ?? course.duration ?? 1 });
         setShowCourseModal(true);
     };
 
     const handleSaveCourse = () => {
-        if (!validateCourse(editingCourse, true)) return;
+        if (!validateCourse(editingCourse)) return;
 
-        const updated = courses.map(c => c.id === editingCourse.id ? {
-            ...editingCourse,
-            teacher_id: parseInt(editingCourse.teacher_id),
-            room_id: parseInt(editingCourse.room_id),
-            cuatrimestre: parseInt(editingCourse.cuatrimestre),
-            weekly_sessions: parseInt(editingCourse.weekly_sessions)
-        } : c);
+        const updated = courses.map(c => c.id === editingCourse.id ? courseRecord(editingCourse) : c);
         storage.setCourses(updated);
         setCourses(updated);
         setEditingCourse(null);
@@ -397,7 +303,6 @@ const Data = () => {
         setEditingCourse(null);
         setShowTeacherModal(false);
         setShowCourseModal(false);
-        setSubjectInput('');
     };
 
     const handleResetCourses = async () => {
@@ -414,19 +319,11 @@ const Data = () => {
 
         if (!result.isConfirmed) return;
 
-        // Create a map of current course assignments (course_id -> teacher_id)
-        const currentAssignments = {};
-        courses.forEach(course => {
-            if (course.teacher_id) {
-                currentAssignments[course.id] = course.teacher_id;
-            }
+        const current = new Map(courses.map(course => [course.id, course]));
+        const updatedCourses = withDefaultTeachers(INITIAL_COURSES, teachers).map(course => {
+            const existing = current.get(course.id);
+            return existing ? withCourseTeachers({ ...course, group_teachers: existing.group_teachers }, courseTeachers(existing)) : course;
         });
-
-        // Reset courses to initial data but preserve existing teacher assignments
-        const updatedCourses = INITIAL_COURSES.map(course => ({
-            ...course,
-            teacher_id: currentAssignments[course.id] || course.teacher_id || null
-        }));
 
         storage.setCourses(updatedCourses);
         setCourses(updatedCourses);
@@ -443,7 +340,7 @@ const Data = () => {
     const handleResetTeachers = async () => {
         const result = await Swal.fire({
             title: '¿Cargar profesores predefinidos?',
-            text: 'Esto reemplazará todos los profesores actuales con los profesores predefinidos.',
+            text: 'Esto reemplazará la lista de profesores y las asignaciones de materias con las del catálogo predefinido.',
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#3085d6',
@@ -459,15 +356,7 @@ const Data = () => {
         setTeachers(INITIAL_TEACHERS);
 
         // Update courses with teacher assignments from initial teachers
-        const updatedCourses = courses.map(course => {
-            const assignedTeacher = INITIAL_TEACHERS.find(t =>
-                t.assignedCourses && t.assignedCourses.includes(course.id)
-            );
-            return {
-                ...course,
-                teacher_id: assignedTeacher ? assignedTeacher.id : null
-            };
-        });
+        const updatedCourses = withDefaultTeachers(courses, INITIAL_TEACHERS);
         storage.setCourses(updatedCourses);
         setCourses(updatedCourses);
 
@@ -524,12 +413,13 @@ const Data = () => {
 
                             {/* Subjects Input */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Materias Asignadas</label>
+                                <div className="block text-sm font-medium text-gray-700 mb-2">Materias que imparte</div>
+                                <p className="teaching-hint">Varios profesores pueden impartir una misma materia. En Materias puedes elegir el docente de cada grupo.</p>
                                 <div className="border rounded-lg p-3 max-h-48 overflow-y-auto bg-gray-50">
-                                    {Array.isArray(courses) && courses.filter(c => !c.teacher_id).length === 0 ? (
+                                    {courses.length === 0 ? (
                                         <p className="text-gray-500 text-sm italic">No hay materias disponibles para asignar.</p>
                                     ) : (
-                                        Array.isArray(courses) && courses.filter(c => !c.teacher_id).map(course => (
+                                        courses.map(course => (
                                             <div key={course.id} className="flex items-center mb-2 last:mb-0">
                                                 <input
                                                     type="checkbox"
@@ -578,22 +468,24 @@ const Data = () => {
                                 <tr className="text-left text-gray-500 border-b">
                                     <th className="pb-2">ID</th>
                                     <th className="pb-2">Nombre</th>
-                                    <th className="pb-2">Materias</th>
+                                    <th className="pb-2">Materias de todos los cuatrimestres</th>
                                     <th className="pb-2">Disponibilidad</th>
                                     <th className="pb-2">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {teachers.map(t => (
+                                {teachers.map(t => {
+                                    const assigned = courses.filter(course => courseTeachers(course).includes(t.id));
+                                    return (
                                     <tr key={t.id} className="border-b last:border-0">
                                         <td className="py-3">{t.id}</td>
                                         <td className="py-3">{t.name}</td>
                                         <td className="py-3">
                                             <div className="flex flex-wrap gap-1">
-                                                {Array.isArray(courses) && courses.filter(c => c.teacher_id === t.id).length > 0 ? (
-                                                    courses.filter(c => c.teacher_id === t.id).map(course => (
+                                                {assigned.length ? (
+                                                    assigned.map(course => (
                                                         <span key={course.id} className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
-                                                            {course.name}
+                                                            {course.name} · {course.cuatrimestre}°
                                                         </span>
                                                     ))
                                                 ) : (
@@ -612,7 +504,7 @@ const Data = () => {
                                         </td>
                                         <td className="py-3">
                                             <div className="flex gap-2">
-                                                <button onClick={() => handleEditTeacher(t)} className="text-blue-500 hover:text-blue-700">
+                                                <button aria-label={`Editar profesor ${t.name}`} onClick={() => handleEditTeacher(t)} className="text-blue-500 hover:text-blue-700">
                                                     <Edit2 size={18} />
                                                 </button>
                                                 <button onClick={() => handleDelete('teachers', t.id)} className="text-red-500 hover:text-red-700">
@@ -621,7 +513,8 @@ const Data = () => {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
@@ -653,7 +546,7 @@ const Data = () => {
                             <div className="flex justify-between items-center">
                                 <span className="font-medium text-blue-800">Total de Alumnos:</span>
                                 <span className="text-2xl font-bold text-blue-600">
-                                    {Object.values(students).reduce((sum, val) => sum + (parseInt(val) || 0), 0)}
+                                    {cuatrimestres.reduce((sum, term) => sum + (Number(students[term]) || 0), 0)}
                                 </span>
                             </div>
                         </div>
@@ -683,6 +576,12 @@ const Data = () => {
                                 type="number" placeholder="Sesiones/semana" className="border p-2 rounded w-32"
                                 value={newCourse.weekly_sessions} onChange={e => setNewCourse({ ...newCourse, weekly_sessions: e.target.value })}
                             />
+                            <label className="course-limit">Máximo por día
+                                <input type="number" min="1" max={Math.min(14, Number(newCourse.weekly_sessions) || 14)}
+                                    placeholder="Sin límite adicional" value={newCourse.max_per_day ?? ''}
+                                    onChange={e => setNewCourse({ ...newCourse, max_per_day: e.target.value })} />
+                            </label>
+                            <CourseTeachers course={newCourse} teachers={teachers} students={students} onChange={setNewCourse} />
                             <button onClick={handleAddCourse} className="bg-blue-500 text-white px-4 py-2 rounded flex items-center">
                                 <Plus size={18} className="mr-2" /> Agregar
                             </button>
@@ -701,11 +600,12 @@ const Data = () => {
                                     <th className="pb-2">Materia</th>
                                     <th className="pb-2">Cuatrimestre</th>
                                     <th className="pb-2">Sesiones/Semana</th>
+                                    <th className="pb-2">Docentes</th>
                                     <th className="pb-2">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {Array.isArray(courses) && courses.map(c => (
+                                {Array.isArray(courses) && activeCourses.map(c => (
                                     <tr key={c.id} className="border-b last:border-0">
                                         <td className="py-3">{c.id}</td>
                                         <td className="py-3 font-medium">{c.name}</td>
@@ -715,9 +615,10 @@ const Data = () => {
                                             </span>
                                         </td>
                                         <td className="py-3">{c.weekly_sessions || c.duration || 1} sesiones</td>
+                                        <td className="py-3">{courseTeachers(c).map(id => teachers.find(t => t.id === id)?.name).filter(Boolean).join(', ') || 'Por asignar'}</td>
                                         <td className="py-3">
                                             <div className="flex gap-2">
-                                                <button onClick={() => handleEditCourse(c)} className="text-blue-500 hover:text-blue-700">
+                                                <button aria-label={`Editar materia ${c.name}`} onClick={() => handleEditCourse(c)} className="text-blue-500 hover:text-blue-700">
                                                     <Edit2 size={18} />
                                                 </button>
                                                 <button onClick={() => handleDelete('courses', c.id)} className="text-red-500 hover:text-red-700">
@@ -750,10 +651,10 @@ const Data = () => {
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">Materias</label>
                             <div className="border rounded-lg p-3 max-h-48 overflow-y-auto bg-gray-50">
-                                {Array.isArray(courses) && courses.filter(c => !c.teacher_id || c.teacher_id === editingTeacher.id).length === 0 ? (
+                                {courses.length === 0 ? (
                                     <p className="text-gray-500 text-sm italic">No hay materias disponibles para asignar.</p>
                                 ) : (
-                                    Array.isArray(courses) && courses.filter(c => !c.teacher_id || c.teacher_id === editingTeacher.id).map(course => (
+                                    courses.map(course => (
                                         <div key={course.id} className="flex items-center mb-2 last:mb-0">
                                             <input
                                                 type="checkbox"
@@ -841,6 +742,7 @@ const Data = () => {
                             )}
                         </div>
 
+                        <CourseTeachers course={editingCourse} teachers={teachers} students={students} onChange={setEditingCourse} />
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Sesiones por Semana</label>
                             <input
@@ -850,6 +752,12 @@ const Data = () => {
                                 onChange={e => setEditingCourse({ ...editingCourse, weekly_sessions: e.target.value })}
                             />
                         </div>
+                        <label className="course-limit">Máximo por día
+                            <input type="number" min="1" max={Math.min(14, Number(editingCourse.weekly_sessions) || 14)}
+                                value={editingCourse.max_per_day ?? ''} placeholder="Sin límite adicional"
+                                onChange={e => setEditingCourse({ ...editingCourse, max_per_day: e.target.value })} />
+                            <small>Déjalo vacío para permitir varias sesiones del mismo grupo en un día según la disponibilidad docente.</small>
+                        </label>
 
                         <div className="flex gap-3 pt-4 border-t">
                             <button

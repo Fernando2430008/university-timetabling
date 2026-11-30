@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { ACADEMIC_TERMS, referenceInstance, REFERENCE_TERMS, personalInstance, original } from '../frontend/src/utils/instances.js';
+import { INITIAL_COURSES, INITIAL_TEACHERS } from '../frontend/src/utils/initialData.js';
+import { solveTimetable } from './genetic.mjs';
+import { auditSchedule, prepareTimetable } from './timetable.mjs';
+import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
+
+const published = JSON.parse(readFileSync(new URL('../frontend/src/utils/iti2018-result.json', import.meta.url), 'utf8'));
+
+test('cada materia tiene la misma carga que las celdas de ITI y se conservan todas las reservas', () => {
+    const input = referenceInstance();
+    for (const group of original) {
+        const occupied = new Set();
+        const courses = input.courses.filter(course => course.group_id === group.id);
+        assert.equal(courses.length, group.lessons.filter(([row]) => row !== null).length);
+        for (const [row, text, slots] of group.lessons) {
+            if (row !== null) assert.equal(courses.find(course => course.sourceRow === row).weekly_sessions, slots.length);
+            for (const slot of slots) {
+                assert.ok(!occupied.has(slot));
+                occupied.add(slot);
+                if (row === null) assert.ok(input.fixed.some(block => block.room_id === group.id &&
+                    block.start_slot === slot && block.name === text.split('\n')[0].trim()));
+            }
+        }
+    }
+});
+
+test('reproduce el horario de 299 sesiones y 72 reservas en los once grupos', () => {
+    const result = solveTimetable(referenceInstance());
+    assert.equal(result.status, 'solved');
+    assert.deepEqual(result.schedule, published.schedule);
+    assert.deepEqual(result.history, published.history);
+    assert.equal(result.schedule.length, 299);
+    assert.equal(result.fixed.length, 72);
+    assert.equal(result.audit.hardTotal, 0);
+});
+
+test('la fila 14 aporta las nueve franjas vespertinas de las 13:00', () => {
+    const input = referenceInstance([2, 7]);
+    for (const [row, group, early] of [[29, 203, [7, 24, 41, 75]], [62, 701, [41, 58]], [63, 701, [7, 24, 75]]]) {
+        const course = input.courses.find(c => c.sourceRow === row);
+        assert.deepEqual(course.available_slots.filter(s => s % 17 === 7), early);
+        assert.equal(course.group_id, group);
+    }
+});
+
+test('cada selección de cuatrimestres admite el horario validado de sus propios grupos', () => {
+    for (let mask = 1; mask < 2 ** REFERENCE_TERMS.length; mask++) {
+        const terms = REFERENCE_TERMS.filter((_, i) => mask & (1 << i));
+        const input = referenceInstance(terms);
+        assert.ok(input.rooms.every(room => terms.includes(Math.floor(room.id / 100))));
+        const schedule = published.schedule.filter(entry => terms.includes(Math.floor(entry.room_id / 100)));
+        assert.equal(auditSchedule(prepareTimetable(input), schedule).hardTotal, 0);
+    }
+    const terms = [1, 7];
+    const input = referenceInstance(terms);
+    const seed = published.schedule.filter(entry => terms.includes(Math.floor(entry.room_id / 100)));
+    const result = solveTimetable({ ...input, options: { generations: 2, population: 4 } }, undefined, seed);
+    assert.equal(result.status, 'solved');
+    assert.equal(result.history[0].hard, 0);
+});
+
+test('seleccionar los diez cuatrimestres mantiene únicamente los grupos documentados del Excel', () => {
+    assert.deepEqual(referenceInstance(ACADEMIC_TERMS), referenceInstance());
+    assert.equal(referenceInstance([3, 6, 9, 10]).rooms.length, 0);
+    assert.deepEqual(referenceInstance([3, 8]).rooms.map(room => room.id), [801, 802]);
+});
+
+test('el catálogo completo tiene docentes y recupera las asignaciones faltantes del formato anterior', () => {
+    const preset = withDefaultTeachers(INITIAL_COURSES, INITIAL_TEACHERS);
+    assert.equal(preset.length, 58);
+    assert.ok(preset.every(course => courseTeachers(course).length > 0));
+    assert.equal(new Set(preset.flatMap(courseTeachers)).size, 31);
+    for (const [courseId, teacherId] of [[36, 30], [58, 31], [53, 9], [54, 20]]) {
+        assert.deepEqual(courseTeachers(preset.find(course => course.id === courseId)), [teacherId]);
+    }
+    const course = INITIAL_COURSES.find(course => course.id === 36);
+    const custom = [
+        course,
+        { ...course, teacher_ids: [] },
+        { ...course, teacher_id: 2 },
+        { ...course, name: 'Materia propia' },
+    ];
+    const restored = withDefaultTeachers(custom, INITIAL_TEACHERS, { onlyLegacyGaps: true });
+    assert.deepEqual(restored.map(courseTeachers), [[30], [], [2], []]);
+    assert.deepEqual(withDefaultTeachers([course], [{ id: 30, name: 'Otra persona' }]).map(courseTeachers), [[]]);
+});
+
+test('la matrícula inactiva no genera grupos y se conserva para otro periodo', () => {
+    const students = { 1: 36, 5: 25 };
+    const courses = [1, 5].map(id => ({ id, teacher_id: 1, name: 'Materia ' + id, cuatrimestre: id }));
+    assert.deepEqual(personalInstance(students, [], courses, [], [1]).rooms.map(r => r.id), [101, 102]);
+    assert.deepEqual(personalInstance(students, [], courses, [], [5]).rooms.map(r => r.id), [501]);
+    assert.deepEqual(students, { 1: 36, 5: 25 });
+});
+
+test('dos profesores comparten materia sin duplicar la carga por grupo ni empalmar sesiones repetidas', () => {
+    const teachers = [
+        { id: 1, name: 'Ana', available_slots: [0, 1, 2, 3] },
+        { id: 2, name: 'Luis', available_slots: [0, 1] },
+    ];
+    const legacy = [{ id: 8, name: 'Redes', cuatrimestre: 1, weekly_sessions: 2, teacher_id: 1 }];
+    const [course] = setTeacherCourses(legacy, 2, [8]);
+    assert.deepEqual(courseTeachers(course), [1, 2]);
+    const assigned = { ...course, group_teachers: { 102: 1, 103: 2 } };
+    assert.equal(teacherForGroup(course, 102), 2);
+    const input = personalInstance({ 1: 71 }, teachers, [assigned], [], [1]);
+    assert.deepEqual(input.courses.map(c => c.teacher_id), [1, 1, 2]);
+    const result = solveTimetable(input);
+    assert.equal(result.status, 'solved');
+    assert.equal(result.audit.hardTotal, 0);
+    assert.equal(result.schedule.length, 6);
+    for (const c of input.courses) {
+        const sessions = result.schedule.filter(s => s.course_id === c.id);
+        assert.equal(sessions.length, 2);
+        assert.ok(sessions.every(s => teachers[c.teacher_id - 1].available_slots.includes(s.start_slot)));
+    }
+    const [remaining] = setTeacherCourses([assigned], 1, []);
+    assert.deepEqual(courseTeachers(remaining), [2]);
+    assert.deepEqual(remaining.group_teachers, { 103: 2 });
+    assert.equal(teacherForGroup(remaining, 102), 2);
+    assert.equal(teacherForGroup(legacy[0], 102), 1);
+    const restricted = personalInstance({ 1: 20 }, teachers, [{ ...assigned, max_per_day: 1 }], [], [1]);
+    assert.throws(() => solveTimetable(restricted), { status: 'infeasible' });
+});
+
+test('la auditoría detecta un grupo simultáneo en dos aulas y un docente simultáneo en dos grupos', () => {
+    const input = {
+        rooms: [
+            { id: 1, name: 'Aula A', capacity: 35, group_id: 1 },
+            { id: 2, name: 'Aula B', capacity: 35, group_id: 1 },
+            { id: 3, name: 'Aula C', capacity: 35, group_id: 2 },
+        ],
+        teachers: [{ id: 1, name: 'Docente A' }, { id: 2, name: 'Docente B' }],
+        courses: [
+            { id: 1, name: 'Materia A', teacher_id: 1, group_id: 1 },
+            { id: 2, name: 'Materia B', teacher_id: 2, group_id: 1 },
+            { id: 3, name: 'Materia C', teacher_id: 1, group_id: 2 },
+        ],
+        constraints: [{ teacher_id: 2, slot_id: 0 }],
+    };
+    const assignments = [1, 2, 3].map(id => ({ course_id: id, room_id: id, start_slot: 0 }));
+    const audit = auditSchedule(prepareTimetable(input), assignments);
+    assert.equal(audit.hard.groups, 1);
+    assert.equal(audit.hard.teachers, 1);
+    assert.equal(audit.hard.availability, 1);
+    assert.equal(audit.hard.rooms, 0);
+    const result = solveTimetable({ ...input, options: { generations: 3, population: 6 } });
+    assert.equal(result.status, 'solved');
+    assert.equal(result.audit.hardTotal, 0);
+});
+
+test('una búsqueda sin solución omite el horario de salida', () => {
+    const rooms = [{ id: 1, name: 'Aula A', capacity: 35, group_id: 1 }];
+    const teachers = [[0], [0], [1, 2]].map((available_slots, index) => ({
+        id: index + 1, name: 'Docente ' + (index + 1), available_slots,
+    }));
+    const courses = teachers.map(teacher => ({
+        id: teacher.id, teacher_id: teacher.id, name: 'Materia ' + teacher.id, group_id: 1,
+    }));
+    const result = solveTimetable({ rooms, teachers, courses, options: { generations: 3, population: 6 } });
+    assert.equal(result.status, 'search_exhausted');
+    assert.equal(result.history.length, 4);
+    assert.equal(result.schedule, undefined);
+});

@@ -1,0 +1,140 @@
+[
+  {
+    "id": 201, "title": "ITI 2-1  SIN INGLES", "hours": [0,1,2,3,5,6,7,9],
+    "lessons": [
+      [19,"Fundamentos de Redes\nM.T.I. Israel Pulido Picazo",[0,17,34,51,68]],
+      [null,"INGLES I",[1,18,35,52,69]],
+      [20,"Fudamentos de Física\nEduardo Patricio González Nuño",[2,19,36,53,54,71]],
+      [18,"Herramientas Multimedia\nM.S.I. Mario H. Rodriguez Chávez",[70,3,20,37]],
+      [15,"Lógica Computacional\nM.C.A. Jorge Arturo Hernández Almazan",[5,22,39,56,73,74]],
+      [16,"Inteligencia Emocional\nLuis F. Castillo Cortés",[6,23,40]],
+      [21,"Matemáticas Discretas\nErendira Guiterrez Meza",[57,7,24,41,58,75]]
+    ]
+  },
+  {
+    "id": 202, "title": "ITI 2-2", "hours": [0,1,2,3,5,6,7,9],
+    "lessons": [
+      [20,"Fudamentos de Física\nEduardo Patricio González Nuño",[0,17,34,51,68,70]],
+      [null,"INGLÉS  II\nLic. Rodrigo Caballero Quevedo",[1,18,35,52,69]],
+      [15,"Lógica Computacional\nM.C.A. Jorge Arturo Hernández Almazan",[2,3,20,37,54,71]],
+      [16,"Inteligencia Emocional\nMyriam Ornela Llerena",[19,36,53]],
+      [18,"Herramientas Multimedia\nM.S.I. Mario H. Rodriguez Chávez",[5,22,39,56]],
+      [19,"Fundamentos de Redes\nM.A.T. Hiram Herrera Rivas",[73,6,23,40,74]],
+      [21,"Matemáticas Discretas\nMaribel A. Marin Castro",[57,7,24,41,58,75]]
+    ]
+  },
+  {
+    "id": 501, "title": "ITI 5-1", "hours": [0,1,2,3,5,6,7],
+    "lessons": [
+      [43,"Estructura de datos\nDr. Said Polanco Martagón",[0,17,34,51,68,69]],
+      [47,"Ingeniería de Requerimientos\nAlma D. Amaya Vazquez",[1,18,35,52]],
+      [null,"INGLÉS V",[2,19,36,53,70]],
+      [44,"Diseño de Bases de Datos\nM.C. Omar Jasso Luna",[3,20,37,54,71]],
+      [46,"Probabilidad y Estadística\nM.C. Maribel A. Marin C.",[5,73,6,23,40,74]],
+      [42,"Habilidades Organizacionales\nMyriam Ornela Llerena",[22,39,56]],
+      [45,"Tecnologías WAN\nM.A.T. Hiram Herrera Rivas",[57,7,24,41,58]],
+      [null,"CAI",[75]]
+    ]
+  },
+  {
+    "id": 502, "title": "ITI 5-2", "hours": [0,1,2,3,5,6,7],
+    "lessons": [
+      [44,"Diseño de Bases de Datos\nM.C. Omar Jasso Luna",[0,17,34,51,68]],
+      [43,"Estructura de datos\nDra. Karla E. Vázquez Ortiz",[1,18,35,52,74,75]],
+      [47,"Ingeniería de Requerimientos\nAlma D. Amaya Vazquez",[69,3,20,37]],
+      [null,"INGLÉS V",[2,19,36,53,70]],
+      [45,"Tecnologías WAN\nM.A.T. Hiram Herrera Rivas",[54,5,22,39,56]],
+      [null,"CAI",[71]],
+      [46,"Probabilidad y Estadística\nDr. Héctor Hugo Avilés",[73,6,23,40,57,58]],
+      [42,"Habilidades Organizacionales\nLic. Alma Leticia",[7,24,41]]
+    ]
+  },
+  {
+    "id": 801, "title": "ITI 8-1", "hours": [0,1,2,3,5,6,7],
+    "lessons": [
+      [69,"Programación WEB\nM.I. Arturo G. Mascorro Cienfuegos",[0,17,34,51,68]],
+      [70,"Minería de datos Aplicada\nDr. Jean-Michael Recher",[1,18,35,52,74]],
+      [71,"Graficación Por Computadora Avanzada\nDr. Marco A. Nuño Maganda",[69,2,36,70,3,37]],
+      [68,"Negocios Electrónicos\nM.S.I. Mario H. Rodriguez Chávez",[19,53,54]],
+      [73,"Administración de Sistemas Integrales\nM.S.I. José Fidencio López Luna",[20,71,57]],
+      [72,"Proyectos de Tecnologías de la Información\nErendira Guiterrez Meza",[6,23,40]],
+      [null,"INGLÉS  VIII\nLic. José Alfredo Urbiola García",[7,24,41,58,75]]
+    ]
+  },
+  {
+    "id": 101, "title": "ITI 1-1", "hours": [9,10,11,12,14,15,16],
+    "lessons": [
+      [null,"CAI",[9]],
+      [8,"Algoritmos\nM.S.I. José Fidencio López Luna",[26,43,60,77,10,27]],
+      [null,"valores del ser",[44,61,78]],
+      [null,"INGLES I",[11,28,45,62,79]],
+      [12,"Matemáticas Básicas\nM.I. Arturo Guadalupe Mascorro",[12,29,46,48,65,82]],
+      [11,"Arquitectura de Computadoras\nM.I. Manuel Ruiz Méndez",[63,15,32,49,66]],
+      [10,"Introducción a la ITI\nM.T.I. Israel Pulido Picazo",[80,16,33]],
+      [9,"Herramientas Ofimaticas\nM.I. Hugo O. Camargo",[14,31,83,50]]
+    ]
+  },
+  {
+    "id": 203, "title": "ITI 2-3", "hours": [7,9,10,11,12,14,15,16],
+    "lessons": [
+      [29,"Matemáticas Discretas\nDr. Héctor Hugo Avilés",[7,24,41,75,60,77]],
+      [24,"Inteligencia Emocional\nLic. Alma Leticia",[9,26,43]],
+      [null,"INGLES II",[10,27,44,61,78]],
+      [25,"Lógica Computacional\nM.I. Adriana Lizeth Trujillo",[11,28,45,12,29,46]],
+      [28,"Fundamentos de Física\nIng. Juan Manuel Ornelas Llerena",[62,79,63,80,14,31]],
+      [27,"Fundamentos de Redes\nM.S.I. Marina Cristal Flores Flores",[48,65,15,32,66]],
+      [26,"Herramientas Multimedia\nIng. Hugo Eduardo Treviño",[82,49,83,50]],
+      [null,"CAI",[16]]
+    ]
+  },
+  {
+    "id": 401, "title": "ITI 4-1", "hours": [9,10,11,12,14,15,16],
+    "lessons": [
+      [35,"Introducción a las Bases de Datos\nM.C. Maribel Marin Castro",[9,26,43,60,77]],
+      [37,"Ing. Juan Manuel Ornelas Llerena\nAlgebra lineal",[10,27,61,78,11,28]],
+      [null,"Habilidades del pensamiento\n",[44,45,62,79]],
+      [null,"INGLES IV\nLic. Arturo Perales Meléndez y Riestra\n\n",[12,29,46,63,80,82]],
+      [36,"Switcheo y Wireless\nM.T.I. Israel Pulido Picazo",[14,31,48,15,32,49]],
+      [34,"Introducción a la Programación Orientada a Objetos\nM.I. Luis Roberto Flores de la Fuente",[65,66,16,33,50,84]],
+      [null,"CAI",[83]]
+    ]
+  },
+  {
+    "id": 503, "title": "ITI 5-3", "hours": [9,10,11,12,14,15,16],
+    "lessons": [
+      [52,"Diseño de Bases de Datos\nM.C. Jorge O. Jasso Luna",[9,26,43,60,77]],
+      [null,"CAI",[10]],
+      [51,"Estructura de Datos\nDr. Alberto García Robledo",[27,44,78,45,62,79]],
+      [50,"Habilidades Organizacionales\n",[61,11,28]],
+      [null,"INGLES V\nMtro. Gerardo Benjamín Céspedes Zúñiga\n\n",[12,29,46,63,80]],
+      [54,"Probabilidad y Estadística\nM.I. Adriana Lizeth Trujillo",[14,31,48,15,32]],
+      [55,"Ingeniería de Requerimientos\nM.T.I. Israel Pulido Picazo",[65,82,66,83]],
+      [53,"Tecnologíás WAN\nM.S.I. Marina Cristal Flores Flores",[49,16,33,50,67]]
+    ]
+  },
+  {
+    "id": 701, "title": "ITI 7-1", "hours": [7,9,10,11,12,14,15,16],
+    "lessons": [
+      [63,"Seminario de Investigación\nDr. Jean-Michael Recher",[7,24,75,77]],
+      [62,"Introducción a la graficación por computadora\nMarco Aurelio Nuño Maganda",[41,58,9,26,43,60]],
+      [null,"INGLES VII\nLic. Rocío Doení Bolado Ornelas\n\n",[10,27,44,61,78,79]],
+      [null,"CAI",[62]],
+      [61,"Seguridad Informática\nM.S.I. Marina Cristal Flores Flores",[12,29,46,14,31]],
+      [59,"Diseño de Interfaces\nIng. Hugo Eduardo Treviño",[63,80,65,16,33]],
+      [60,"Programación Orientada a Objetos\nM.I. Luis Roberto Flores de la Fuente",[48,82,15,32,49,83]]
+    ]
+  },
+  {
+    "id": 802, "title": "ITI 8-2", "hours": [9,10,11,12,14,15,16],
+    "lessons": [
+      [null,"INGLÉS  VIII\nLic. José Alfredo Urbiola García",[9,26,43,60,77]],
+      [null,"CAI",[10]],
+      [80,"Proyectos de Tecnologías de la Información\nM.S.I. José Fidencio López Luna",[44,61,78]],
+      [78,"Minería de Datos Aplicada\nDr. Alberto García Robledo",[11,28,46,63,65]],
+      [77,"Programación WEB\nM.I. Hugo O. Camargo",[12,29,80,82,49]],
+      [76,"Negocios Electrónicos\nM.I. Arturo Guadalupe Mascorro",[14,31,66]],
+      [81,"Administración de Sistemas Integrales\nIng. Hugo Eduardo Treviño",[48,15,32]],
+      [79,"Graficación Por Computadora Avanzada\nM.I. Manuel Ruiz Méndez",[83,16,33,50,67,84]]
+    ]
+  }
+]

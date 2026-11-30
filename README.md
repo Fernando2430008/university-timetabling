@@ -1,0 +1,52 @@
+# Horario ITI
+
+Planificador universitario para Ingeniería en Tecnologías de la Información. Genera horarios con un algoritmo genético y muestra la cuadrícula semanal, el grafo de relaciones, la matriz de adyacencia y el historial de generaciones.
+
+## Ejecutar
+
+En Windows, abre [run_project.bat](run_project.bat). También puedes iniciar la aplicación con Node.js 22.12 o posterior.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Abre la URL que indica Vite. La aplicación ejecuta el algoritmo en un Web Worker. La API local es opcional y usa el mismo motor.
+
+```sh
+cd server
+npm ci
+npm start
+```
+
+La API recibe `POST /api/solve` con `teachers`, `rooms`, `courses` y, opcionalmente, `constraints`, `fixed` y `options`. Devuelve `schedule` cuando la auditoría confirma cero infracciones duras. `infeasible` indica que se detectó un faltante en los datos. `search_exhausted` indica que la búsqueda terminó sin encontrar un horario válido dentro de sus parámetros.
+
+## Caso ITI · enero–abril de 2018
+
+El selector **Cuatrimestres** muestra los diez cuatrimestres en ambos conjuntos de datos. Marca o desmarca cada cuatrimestre para actualizar la selección al instante. La selección se guarda por conjunto de datos. El caso histórico aporta grupos de 1°, 2°, 4°, 5°, 7° y 8°. Los otros cuatrimestres se pueden configurar en Datos propios. La primera visita abre el segundo cuatrimestre, que encabeza la hoja ITI.
+
+**Original de Excel** reproduce los 371 bloques de la hoja ITI con sus materias, docentes informados y franjas. La fila 14 contiene las sesiones de las 13:00 de ITI 2-3 e ITI 7-1. El texto de las celdas se conserva al exportar. La vista semanal normaliza la escritura de las horas y marca los recesos.
+
+**Algoritmo genético** redistribuye las 299 sesiones de materias y conserva 72 reservas, incluidas las ocho de CAI. El horario completo incluido tiene cero infracciones duras en las reglas comprobables. Al generar un subconjunto se incorpora a la población inicial el horario completo recortado a esos grupos y auditado de nuevo. Las gráficas reflejan la ejecución de la selección actual.
+
+La disponibilidad parte de [Disponibilidad de horarios.docx](Disponibilidad%20de%20horarios.docx) y de las franjas del caso ITI. Para los bloques históricos cuyo docente se desconoce se comprueba la ocupación del grupo. Las aulas históricas son virtuales. La sección **Datos** detalla los criterios.
+
+## Reglas y evolución
+
+En **Datos propios → Datos**, las fichas de profesores muestran las materias de todos los cuatrimestres. Las 58 materias del catálogo predefinido incluyen docente. Raquel está asignada a Estadía TSU y Said P. Martagón a Estadía Ingeniería. Para el plan editable se proponen Juan M. Ornelas en Evaluación de Proyectos de Tecnología y Omar Jasso Luna en Ciencia de Datos.
+
+En **Materias** se eligen los docentes y la carga semanal de cada grupo. Si hay varios docentes, se alternan por número de grupo o se asignan manualmente. Un docente puede atender varios grupos en franjas distintas. El campo **Máximo por día** permite limitar las repeticiones de una materia en un grupo. Al dejarlo vacío, las sesiones semanales pueden coincidir en un mismo día, cada una en una franja disponible.
+
+El cromosoma guarda una combinación de franja y aula por sesión. La población inicial coloca primero las sesiones con menos opciones. Cada generación aplica selección por torneo, cruce por materia, mutación, reparación y elitismo. El motor compara primero el total de infracciones duras y luego el de rachas docentes.
+
+Las reglas duras comprueban la carga semanal modelada, el máximo diario por materia, la disponibilidad, el turno, los recesos, la capacidad del aula y los traslapes de docente, grupo y aula. La preferencia docente penaliza cada ventana de tres clases seguidas. Un receso interrumpe la ventana.
+
+## Verificar
+
+```sh
+node --test backend/genetic.test.mjs
+npm --prefix frontend run build
+```
+
+El [reporte técnico original](REPORTE_TECNICO.md) describe el sistema de backtracking y su formato de salida.

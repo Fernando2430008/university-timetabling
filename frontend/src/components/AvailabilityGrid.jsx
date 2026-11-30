@@ -1,19 +1,11 @@
 import React from 'react';
-import { TIME_SLOTS } from '../utils/initialData';
+import { DAYS, TIME_SLOTS as HOURS } from '../../../backend/calendar.mjs';
 
-const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
-const HOURS = TIME_SLOTS;
-
-const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
+const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly = false }) => {
     const toggleSlot = (day, hour) => {
         if (disabled) return;
 
-        const newAvailability = { ...availability };
-        if (!newAvailability[day]) {
-            newAvailability[day] = {};
-        }
-        newAvailability[day][hour] = !newAvailability[day]?.[hour];
-        onChange(newAvailability);
+        onChange({ ...availability, [day]: { ...availability?.[day], [hour]: !availability?.[day]?.[hour] } });
     };
 
     const isSlotSelected = (day, hour) => {
@@ -45,7 +37,11 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
                                     </td>
                                     {DAYS.map(day => (
                                         <td key={`${day}-${hour}`} className={`border border-gray-300 p-0 ${isBreak ? 'bg-gray-200' : ''}`}>
-                                            {!isBreak && (
+                                            {!isBreak && (readOnly ? (
+                                                <span className={isSlotSelected(day, hour) ? 'availability-slot available' : 'availability-slot'}>
+                                                    {isSlotSelected(day, hour) ? 'Sí' : '—'}
+                                                </span>
+                                            ) : (
                                                 <button
                                                     type="button"
                                                     onClick={() => toggleSlot(day, hour)}
@@ -54,9 +50,10 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
                                                         ? 'bg-green-500 hover:bg-green-600'
                                                         : 'bg-white hover:bg-gray-100'
                                                         } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
-                                                    title={`${day} ${hour}`}
+                                                    aria-label={`${day} ${hour}`}
+                                                    aria-pressed={isSlotSelected(day, hour)}
                                                 />
-                                            )}
+                                            ))}
                                         </td>
                                     ))}
                                 </tr>
@@ -65,9 +62,7 @@ const AvailabilityGrid = ({ availability, onChange, disabled = false }) => {
                     </tbody>
                 </table>
             </div>
-            <div className="mt-2 text-xs text-gray-500">
-                Click en las celdas para marcar/desmarcar disponibilidad
-            </div>
+            {!readOnly && <p className="mt-2 text-sm">Selecciona las franjas en las que puede impartir clase.</p>}
         </div>
     );
 };

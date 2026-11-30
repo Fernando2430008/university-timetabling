@@ -1,79 +1,40 @@
 const express = require('express');
-const bodyParser = require('body-parser');
-const { spawn } = require('child_process');
-const path = require('path');
 const cors = require('cors');
+const path = require('node:path');
+const { Worker } = require('node:worker_threads');
 
 const app = express();
-const PORT = 3001;
+const port = Number(process.env.PORT || 3001);
+const workerPath = path.join(__dirname, '../backend/solver-worker.mjs');
+let activeWorkers = 0;
 
 app.use(cors());
-app.use(bodyParser.json());
+app.use(express.json({ limit: '1mb' }));
 
 app.post('/api/solve', (req, res) => {
-    const { teachers, rooms, courses, constraints } = req.body;
-
-    // Convert JSON to "Simplified Protocol" for C++
-    let inputString = "";
-
-    teachers.forEach(t => {
-        inputString += `TEACHER ${t.id} ${t.name.replace(/\s+/g, '_')}\n`;
+    if (activeWorkers >= 4) return res.status(503).json({ error: 'Hay varias búsquedas activas. Intenta de nuevo en unos segundos.' });
+    const worker = new Worker(workerPath, { workerData: req.body });
+    activeWorkers++;
+    const timeout = setTimeout(() => {
+        if (!res.headersSent && !res.destroyed) res.status(504).json({ error: 'La búsqueda alcanzó el tiempo máximo.' });
+        void worker.terminate();
+    }, 45_000);
+    res.on('close', () => {
+        if (!res.writableEnded) void worker.terminate();
     });
-
-    rooms.forEach(r => {
-        // Pass group_id (default to 0 if not present)
-        inputString += `ROOM ${r.id} ${r.name.replace(/\s+/g, '_')} ${r.capacity} ${r.group_id || 0}\n`;
+    worker.once('message', result => {
+        if (res.destroyed || res.headersSent) return;
+        res.status(result.status === 'invalid_input' ? 400 : 200).json(result);
     });
-
-    courses.forEach(c => {
-        // Pass group_id (cuatrimestre)
-        inputString += `COURSE ${c.id} ${c.name.replace(/\s+/g, '_')} ${c.teacher_id || 0} ${c.students || 0} ${c.weekly_sessions || c.duration || 1} ${c.group_id || c.cuatrimestre || 0}\n`;
+    worker.once('error', error => {
+        console.error(error);
+        if (!res.headersSent && !res.destroyed) res.status(500).json({ error: 'La búsqueda falló.' });
     });
-
-    if (constraints) {
-        constraints.forEach(c => {
-            inputString += `CONSTRAINT ${c.teacher_id} ${c.slot_id}\n`;
-        });
-    }
-
-    inputString += "END\n";
-
-    // Spawn C++ process
-    const solverPath = path.join(__dirname, '../backend/solver.exe');
-    const solver = spawn(solverPath);
-
-    let stdoutData = "";
-    let stderrData = "";
-
-    solver.stdin.write(inputString);
-    solver.stdin.end();
-
-    solver.stdout.on('data', (data) => {
-        stdoutData += data.toString();
-    });
-
-    solver.stderr.on('data', (data) => {
-        stderrData += data.toString();
-    });
-
-    solver.on('close', (code) => {
-        if (code !== 0) {
-            console.error(`Solver exited with code ${code}`);
-            console.error(stderrData);
-            return res.status(500).json({ error: "Solver failed", details: stderrData });
-        }
-
-        try {
-            // The C++ output is already JSON
-            const result = JSON.parse(stdoutData);
-            res.json(result);
-        } catch (e) {
-            console.error("Failed to parse solver output:", stdoutData);
-            res.status(500).json({ error: "Invalid output from solver", raw: stdoutData });
-        }
+    worker.once('exit', () => {
+        clearTimeout(timeout);
+        activeWorkers--;
+        if (!res.headersSent && !res.destroyed) res.status(500).json({ error: 'La búsqueda se interrumpió.' });
     });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-});
+app.listen(port, '127.0.0.1', () => console.log('API genética disponible en http://127.0.0.1:' + port));
