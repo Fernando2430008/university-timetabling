@@ -1,6 +1,7 @@
 import { FileSpreadsheet } from 'lucide-react';
 import { DAYS, HOURS, TIME_SLOTS } from '../../../backend/calendar.mjs';
 import AvailabilityGrid from '../components/AvailabilityGrid';
+import GroupActivities from '../components/GroupActivities';
 import { referenceInstance, SOURCE_NOTES } from '../utils/instances';
 import Data from './Data';
 
@@ -12,13 +13,18 @@ function getAvailability(teacher) {
     ]));
 }
 
-export default function InstanceData({ mode, terms, groupCounts }) {
-    if (mode === 'personal') return <div className="personal-data"><Data terms={terms} groupCounts={groupCounts} /></div>;
+export default function InstanceData({ run }) {
+    const { mode, terms, groupCounts } = run;
+    if (mode === 'personal') return <>
+        <GroupActivities run={run} />
+        <div className="personal-data"><Data terms={terms} groupCounts={groupCounts} /></div>
+    </>;
     const reference = referenceInstance(terms, groupCounts);
     const { teachers } = reference;
     const rooms = new Map(reference.rooms.map(room => [room.id, room.name]));
     return <>
         <div className="page-heading"><div><h1>Datos del caso ITI</h1><p>Cargas semanales, turnos y disponibilidad docente</p></div></div>
+        <GroupActivities run={run} />
         <section className="panel text-panel"><h2>Grupos activos</h2>
             {reference.rooms.length ? <div className="table-scroll"><table className="audit-table">
                 <thead><tr><th>Grupo</th><th>Turno</th><th>Sesiones de materias</th><th>Reservas del Excel</th></tr></thead>

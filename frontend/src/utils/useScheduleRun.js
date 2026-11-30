@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_OPTIONS } from '../../../backend/genetic.mjs';
 import { ACADEMIC_TERMS, REFERENCE_GROUP_COUNTS, REFERENCE_TERMS, personalInstance, referenceInstance } from './instances.js';
+import { withGroupActivities } from './groupActivities.js';
 import { MAX_GROUPS } from './teachingAssignments.js';
 import referenceResult from './iti2018-result.json';
 import { onPersonalDataChange, storage } from './storage.js';
@@ -27,12 +28,24 @@ export function useScheduleRun() {
                     return Number.isInteger(count) && count >= 1 && count <= max ? [[term, count]] : [];
                 })),
             ])),
+            activities: {
+                reference: saved?.activities?.reference ?? {},
+                personal: saved?.activities?.personal ?? {},
+            },
         };
     });
     const { mode, edition } = settings;
     const terms = settings[mode];
     const groupCounts = settings.groupCounts[mode];
-    const scope = mode + ':' + terms.map(term => `${term}/${groupCounts[term] ?? ''}`).join(',');
+    const activities = settings.activities[mode];
+    const activeActivities = Object.fromEntries(Object.entries(activities).filter(([id]) => {
+        const term = Math.floor(Number(id) / 100);
+        const max = groupCounts[term] ?? (mode === 'reference' ? REFERENCE_GROUP_COUNTS[term] : MAX_GROUPS);
+        return terms.includes(term) && Number(id) % 100 <= max;
+    }));
+    const activityKey = JSON.stringify(activeActivities);
+    const dataScope = mode + ':' + terms.map(term => `${term}/${groupCounts[term] ?? ''}`).join(',');
+    const scope = dataScope + ':' + activityKey;
     useEffect(() => {
         try { localStorage.setItem('iti-period-selection', JSON.stringify(settings)); } catch { /* Storage is optional. */ }
     }, [settings]);
@@ -43,9 +56,10 @@ export function useScheduleRun() {
     const [runs, setRuns] = useState({});
     const missingTerms = mode === 'reference' ? terms.filter(term => !REFERENCE_TERMS.includes(term)) : [];
     const canGenerate = missingTerms.length < terms.length;
-    const fullReference = useMemo(() => mode === 'reference' && REFERENCE_TERMS.every(term =>
+    const fullReference = useMemo(() => mode === 'reference' && activityKey === '{}' && REFERENCE_TERMS.every(term =>
         terms.includes(term) && (groupCounts[term] ?? REFERENCE_GROUP_COUNTS[term]) === REFERENCE_GROUP_COUNTS[term])
-        ? { input: referenceInstance(terms, groupCounts), result: referenceResult } : null, [mode, terms, groupCounts]);
+        ? { input: withGroupActivities(referenceInstance(terms, groupCounts), {}, true), result: referenceResult } : null,
+    [mode, terms, groupCounts, activityKey]);
     const workerRef = useRef(null);
     useEffect(() => () => workerRef.current?.terminate(), []);
     useEffect(() => onPersonalDataChange(() => {
@@ -91,6 +105,21 @@ export function useScheduleRun() {
         setProgress([]);
     }
 
+    function setGroupActivity(group, name, value) {
+        setSettings(previous => {
+            const groups = previous.activities[mode];
+            const current = { ...groups[group] };
+            if (value === undefined) delete current[name];
+            else current[name] = value;
+            const changed = { ...groups };
+            if (Object.keys(current).length) changed[group] = current;
+            else delete changed[group];
+            return { ...previous, activities: { ...previous.activities, [mode]: changed } };
+        });
+        setAttempt(null);
+        setProgress([]);
+    }
+
     function selectEdition(value) {
         setSettings(previous => ({ ...previous, edition: value }));
         if (value === 'generated' && !runs[scope] && !fullReference && canGenerate) run();
@@ -102,9 +131,10 @@ export function useScheduleRun() {
         setAttempt(null);
         setProgress([]);
         try {
-            const input = mode === 'reference' ? referenceInstance(terms, groupCounts) : personalInstance(
+            const rawInput = mode === 'reference' ? referenceInstance(terms, groupCounts) : personalInstance(
                 storage.getStudents(), storage.getTeachers(), storage.getCourses(), storage.getConstraints(), terms, groupCounts,
             );
+            const input = withGroupActivities(rawInput, activities, mode === 'reference');
             if (!input.rooms.length || !input.courses.length) {
                 throw new Error('Registra las materias de los cuatrimestres activos en Datos.');
             }
@@ -131,8 +161,9 @@ export function useScheduleRun() {
                 setAttempt({ error: 'El navegador interrumpió la búsqueda. Vuelve a ejecutarla.' });
             };
             const selectedRooms = new Set(input.rooms.map(room => room.id));
-            const initialSchedule = mode === 'reference' && !fullReference
-                ? referenceResult.schedule.filter(entry => selectedRooms.has(entry.room_id))
+            const selectedCourses = new Set(input.courses.map(course => course.id));
+            const initialSchedule = mode === 'reference'
+                ? referenceResult.schedule.filter(entry => selectedRooms.has(entry.room_id) && selectedCourses.has(entry.course_id))
                 : [];
             worker.postMessage({ ...input, options: parameters, initialSchedule });
         } catch (error) {
@@ -143,6 +174,6 @@ export function useScheduleRun() {
 
     const active = runs[scope] ?? fullReference;
     const history = pending ? progress : attempt?.history ?? active?.result.history ?? [];
-    return { active, attempt, history, mode, edition, terms, groupCounts, missingTerms, canGenerate, scope, options, pending,
-        cancel, run, selectMode, selectTerms, setGroupCount, selectEdition, setOptions };
+    return { active, attempt, history, mode, edition, terms, groupCounts, activities, missingTerms, canGenerate, scope, dataScope, options, pending,
+        cancel, run, selectMode, selectTerms, setGroupCount, setGroupActivity, selectEdition, setOptions };
 }

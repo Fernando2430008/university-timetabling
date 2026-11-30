@@ -110,7 +110,7 @@ export default function Schedule({ run }) {
         <div className="page-heading"><div>
             <h1>Horarios de clases</h1>
             <p>{reference ? 'Ingeniería en Tecnologías de la Información · Enero–abril 2018' : 'Planificación con datos propios'}</p>
-        </div></div>
+        </div>{run.canGenerate && <Link className="action secondary" to="/data#actividades">Configurar tutoría</Link>}</div>
         {reference && <div className="edition-switch" role="group" aria-label="Versión del horario">
             <button aria-pressed={historical} disabled={run.pending} onClick={() => run.selectEdition('original')}><FileSpreadsheet size={18} />Original de Excel</button>
             <button aria-pressed={!historical} disabled={run.pending} onClick={() => run.selectEdition('generated')}><Dna size={18} />Algoritmo genético</button>

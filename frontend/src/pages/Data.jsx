@@ -4,6 +4,7 @@ import { INITIAL_COURSES, INITIAL_TEACHERS } from '../utils/initialData';
 import { Plus, Trash2, Edit2, X, RefreshCw } from 'lucide-react';
 import AvailabilityGrid from '../components/AvailabilityGrid';
 import CourseTeachers from '../components/CourseTeachers';
+import { isCai } from '../utils/groupActivities';
 import { courseTeachers, setTeacherCourses, withCourseTeachers, withDefaultTeachers } from '../utils/teachingAssignments';
 import Swal from 'sweetalert2';
 
@@ -82,6 +83,10 @@ const Data = ({ terms: cuatrimestres, groupCounts }) => {
     };
 
     const validateCourse = (course) => {
+        if (isCai(course.name)) {
+            Swal.fire({ icon: 'error', title: 'Tutoría por grupo', text: 'Asigna un tutor en la sección Tutoría por grupo de Datos.' });
+            return false;
+        }
         // Required fields
         if (!course.name || !course.cuatrimestre || !course.weekly_sessions) {
             Swal.fire({

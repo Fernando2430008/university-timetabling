@@ -15,14 +15,31 @@ export const SOURCE_NOTES = [
     'Matriz ITI aporta la carga y los docentes por grupo. La hoja ITI identifica a los docentes de las filas compartidas y recupera las seis sesiones de Lógica Computacional de ITI 2-1 y las seis de ITI 2-2.',
     'La disponibilidad se tomó del DOCX y del repositorio. Para Juan M. Ornelas se conservaron los bloques del lunes y martes de 14:55 y 15:50 registrados en Excel. Se excluyó el bloque de 14:00 de esos días porque el DOCX solo cubre hasta las 14:45.',
     'La fila 14 de ITI contiene cuatro sesiones de Matemáticas Discretas para ITI 2-3 y cinco de Graficación y Seminario para ITI 7-1. Esos grupos comienzan a las 13:00 en los días indicados.',
-    'Inglés, CAI, Valores del Ser y Habilidades del Pensamiento conservan sus bloques del Excel. Cuando falta el docente, se comprueba la ocupación del grupo. En ITI 5-1 se respeta la asignación de Habilidades Organizacionales a Myriam registrada en la hoja ITI.',
+    'El Excel registra bloques de Inglés, CAI, Valores del Ser y Habilidades del Pensamiento. La vista genética cambia CAI por Tutoría. Cuando falta el docente de una reserva, se comprueba la ocupación del grupo. En ITI 5-1 se respeta la asignación de Habilidades Organizacionales a Myriam registrada en la hoja ITI.',
     'Cada grupo tiene un aula virtual. El Excel no especifica salones físicos ni matrículas por grupo.',
 ];
 
 const DOUBLE_SESSIONS = new Set([27, 53, 54, 61]);
 
-function nameGroup(id, prefix = '') {
+export function nameGroup(id, prefix = '') {
     return `${prefix}${Math.floor(id / 100)}-${id % 100}`;
+}
+
+export function referenceTeachers() {
+    return Object.entries(SOURCE_NAMES).map(([key, name]) => {
+        const id = Number(key);
+        const observed = OBSERVED_SLOTS[id];
+        if (observed) return { id, name, available_slots: observed, source: 'Horario histórico · ITI' };
+        const availability = INITIAL_TEACHERS.find(teacher => teacher.id === id).availability;
+        if (id !== 9) return { id, name, availability, source: 'Disponibilidad del repositorio' };
+        return {
+            id, name,
+            source: 'Repositorio y horario histórico',
+            availability: Object.fromEntries(Object.entries(availability).map(([day, times]) => [
+                day, day === DAYS[0] || day === DAYS[1] ? { ...times, [TIME_SLOTS[9]]: false } : times,
+            ])),
+        };
+    });
 }
 
 export function referenceInstance(terms = REFERENCE_TERMS, groupCounts = {}) {
@@ -40,20 +57,7 @@ export function referenceInstance(terms = REFERENCE_TERMS, groupCounts = {}) {
                 .filter(slot => isClassSlot(slot) && ((shift === 'Matutino' ? slot % HOURS < 8 : slot % HOURS > 8) || extra.includes(slot))),
         };
     });
-    const teachers = Object.entries(SOURCE_NAMES).map(([key, name]) => {
-        const id = Number(key);
-        const observed = OBSERVED_SLOTS[id];
-        if (observed) return { id, name, available_slots: observed, source: 'Horario histórico · ITI' };
-        const availability = INITIAL_TEACHERS.find(teacher => teacher.id === id).availability;
-        if (id !== 9) return { id, name, availability, source: 'Disponibilidad del repositorio' };
-        return {
-            id, name,
-            source: 'Repositorio y horario histórico',
-            availability: Object.fromEntries(Object.entries(availability).map(([day, times]) => [
-                day, day === DAYS[0] || day === DAYS[1] ? { ...times, [TIME_SLOTS[9]]: false } : times,
-            ])),
-        };
-    });
+    const teachers = referenceTeachers();
     const selectedGroups = new Set(rooms.map(room => room.group_id));
     const courses = SOURCE_COURSES.filter(([, group]) => selectedGroups.has(group))
         .map(([sourceRow, group_id, name, teacher_id, weekly_sessions]) => {
@@ -82,7 +86,6 @@ export function personalInstance(studentsByQuarter, teachers, allCourses, constr
     for (const quarter of terms) {
         const count = Number(studentsByQuarter[quarter]) || 0;
         const quarterCourses = allCourses.filter(course => Number(course.cuatrimestre) === quarter);
-        if (!quarterCourses.length) continue;
         const groupCount = personalGroupCount(count, groupCounts[quarter]);
         if (!Number.isInteger(groupCount) || groupCount < 1 || groupCount > MAX_GROUPS) {
             throw new Error(`El cuatrimestre ${quarter} admite entre 1 y ${MAX_GROUPS} grupos.`);

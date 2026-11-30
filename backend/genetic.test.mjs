@@ -6,6 +6,7 @@ import { INITIAL_COURSES, INITIAL_TEACHERS } from '../frontend/src/utils/initial
 import { solveTimetable } from './genetic.mjs';
 import { auditSchedule, prepareTimetable } from './timetable.mjs';
 import { courseTeachers, setTeacherCourses, teacherForGroup, withDefaultTeachers } from '../frontend/src/utils/teachingAssignments.js';
+import { isCai, withGroupActivities } from '../frontend/src/utils/groupActivities.js';
 
 const published = JSON.parse(readFileSync(new URL('../frontend/src/utils/iti2018-result.json', import.meta.url), 'utf8'));
 
@@ -27,13 +28,15 @@ test('cada materia tiene la misma carga que las celdas de ITI y se conservan tod
     }
 });
 
-test('reproduce el horario de 299 sesiones y 72 reservas en los once grupos', () => {
-    const result = solveTimetable(referenceInstance());
+test('valida 299 sesiones, ocho tutorías y 64 reservas en los once grupos', () => {
+    const input = withGroupActivities(referenceInstance(), {}, true);
+    assert.equal(input.courses.filter(course => course.name === 'Tutoría').length, 8);
+    assert.ok(input.fixed.every(block => !isCai(block.name)));
+    assert.equal(auditSchedule(prepareTimetable(input), published.schedule).hardTotal, 0);
+    const result = solveTimetable(input, undefined, published.schedule);
     assert.equal(result.status, 'solved');
-    assert.deepEqual(result.schedule, published.schedule);
-    assert.deepEqual(result.history, published.history);
-    assert.equal(result.schedule.length, 299);
-    assert.equal(result.fixed.length, 72);
+    assert.equal(result.schedule.length, 307);
+    assert.equal(result.fixed.length, 64);
     assert.equal(result.audit.hardTotal, 0);
 });
 
@@ -49,17 +52,30 @@ test('la fila 14 aporta las nueve franjas vespertinas de las 13:00', () => {
 test('cada selección de cuatrimestres admite el horario validado de sus propios grupos', () => {
     for (let mask = 1; mask < 2 ** REFERENCE_TERMS.length; mask++) {
         const terms = REFERENCE_TERMS.filter((_, i) => mask & (1 << i));
-        const input = referenceInstance(terms);
+        const input = withGroupActivities(referenceInstance(terms), {}, true);
         assert.ok(input.rooms.every(room => terms.includes(Math.floor(room.id / 100))));
         const schedule = published.schedule.filter(entry => terms.includes(Math.floor(entry.room_id / 100)));
         assert.equal(auditSchedule(prepareTimetable(input), schedule).hardTotal, 0);
     }
     const terms = [1, 7];
-    const input = referenceInstance(terms);
+    const input = withGroupActivities(referenceInstance(terms), {}, true);
     const seed = published.schedule.filter(entry => terms.includes(Math.floor(entry.room_id / 100)));
     const result = solveTimetable({ ...input, options: { generations: 2, population: 4 } }, undefined, seed);
     assert.equal(result.status, 'solved');
     assert.equal(result.history[0].hard, 0);
+});
+
+test('la tutoría puede usar a un docente que no imparte otras materias en el grupo', () => {
+    const reference = referenceInstance([2], { 2: 1 });
+    const configured = withGroupActivities(reference, { 201: { tutorId: 22 } }, true);
+    assert.equal(configured.courses.find(course => course.name === 'Tutoría').teacher_id, 22);
+    assert.ok(configured.teachers.some(teacher => teacher.id === 22));
+    const teachers = [{ id: 7, name: 'Docente disponible', available_slots: [0] }];
+    const personal = withGroupActivities(personalInstance({}, teachers, [], [], [1]), { 101: { tutorId: 7 } });
+    const result = solveTimetable(personal);
+    assert.equal(result.status, 'solved');
+    assert.equal(result.schedule[0].start_slot, 0);
+    assert.equal(result.audit.hardTotal, 0);
 });
 
 test('seleccionar los diez cuatrimestres mantiene únicamente los grupos documentados del Excel', () => {
