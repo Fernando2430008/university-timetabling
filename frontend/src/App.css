@@ -257,19 +257,24 @@ a { color: var(--blue); text-underline-offset: .16em; }
 .workspace-toolbar > .primary { margin-left: auto; }
 .term-trigger { gap: 8px; font-weight: 500; }
 .term-trigger b { color: #1b5e51; font-variant-numeric: tabular-nums; }
-.term-dialog { margin: auto; inset: 0; width: min(400px, calc(100% - 28px)); padding: 24px; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); }
+.term-dialog { margin: auto; inset: 0; width: min(540px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(16px, 5vw, 24px); border: 1px solid var(--line); border-radius: 15px; color: var(--ink); }
 .term-dialog::backdrop { background: rgb(19 40 41 / 42%); }
 .dialog-heading, .group-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .icon-button { display: grid; place-items: center; border-radius: 6px; width: 34px; height: 34px; }
 .icon-button:hover { background: #e9f2ee; }
-.term-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 14px; }
-.term-dialog .term-coverage { margin: 12px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
-.term-grid button { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 41px; border: 1px solid var(--line); border-radius: 7px; }
-.term-grid [aria-pressed="true"] { color: #125d50; background: #e5f1ec; border-color: #85b6a7; }
-.term-group-counts { display: grid; gap: 5px; margin-top: 14px; padding-top: 4px; max-height: 11rem; overflow-y: auto; }
-.term-group-counts legend { font-size: .9rem; font-weight: 650; }
-.term-group-counts label { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .86rem; }
-.term-group-counts input { width: 68px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); }
+.term-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.term-dialog .term-coverage { margin: 16px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.term-tile { display: flex; align-items: stretch; min-height: 52px; border: 1px solid var(--line); border-radius: 9px; background: #fbfdfc; }
+.term-tile[data-active="true"] { color: #12584b; background: #e3f2e9; border-color: #76ab95; }
+.term-toggle { flex: 1; min-width: 0; padding-inline: 14px; border-radius: 8px 0 0 8px; font-size: 1rem; font-weight: 670; text-align: left; }
+.term-toggle:hover { background: rgb(16 87 71 / 7%); }
+.term-stepper { display: grid; grid-template-columns: 44px 2ch 44px; align-items: center; justify-items: center; flex-shrink: 0; padding-inline: 2px; }
+.term-stepper output { color: inherit; font-size: .92rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+.term-stepper button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
+.term-stepper button svg { box-sizing: content-box; padding: 5px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+.term-stepper button:not(:disabled):hover svg { color: #12584b; border-color: #76ab95; background: #f3faf5; }
+.term-stepper button:disabled svg { background: transparent; }
+.term-tile button:focus-visible { z-index: 1; outline: 2px solid #246b59; outline-offset: -2px; }
 .group-activities summary { cursor: pointer; font-weight: 650; }
 .activity-fields { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 12px 0; }
 .activity-fields select { max-width: min(250px, 100%); }
@@ -298,8 +303,11 @@ a { color: var(--blue); text-underline-offset: .16em; }
 .mobile-days { display: none; }
 @media (prefers-reduced-motion: no-preference) {
     .schedule-content, .term-dialog[open] { animation: arrive 180ms cubic-bezier(.18,.72,.25,1) both; }
-    .edition-switch button, .term-grid button, .nav-link, .mobile-days button { transition: background-color 160ms, color 160ms; }
+    .edition-switch button, .term-tile, .term-toggle, .term-stepper button svg, .nav-link, .mobile-days button { transition: background-color 160ms, border-color 160ms, color 160ms; }
     @keyframes arrive { from { opacity: .65; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (max-width: 420px) {
+    .term-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 585px) {
     .workspace-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 10px 14px; gap: 7px; }

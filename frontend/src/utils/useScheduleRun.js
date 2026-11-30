@@ -97,10 +97,19 @@ export function useScheduleRun() {
     }
 
     function setGroupCount(term, count) {
-        setSettings(previous => ({
-            ...previous,
-            groupCounts: { ...previous.groupCounts, [mode]: { ...previous.groupCounts[mode], [term]: count } },
-        }));
+        setSettings(previous => {
+            const selected = new Set(previous[mode]);
+            if (count === 0) {
+                selected.delete(term);
+                return { ...previous, [mode]: ACADEMIC_TERMS.filter(item => selected.has(item)) };
+            }
+            selected.add(term);
+            return {
+                ...previous,
+                [mode]: ACADEMIC_TERMS.filter(item => selected.has(item)),
+                groupCounts: { ...previous.groupCounts, [mode]: { ...previous.groupCounts[mode], [term]: count } },
+            };
+        });
         setAttempt(null);
         setProgress([]);
     }
