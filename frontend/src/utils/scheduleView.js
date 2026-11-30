@@ -32,7 +32,8 @@ export function originalScheduleView(terms) {
 }
 
 export function scheduleView(input, result) {
-    const rooms = new Map(input.rooms.map(room => [room.id, room]));
+    const rooms = new Map(input.rooms.toSorted((first, second) => first.group_id - second.group_id || first.id - second.id)
+        .map(room => [room.id, room]));
     const courses = new Map(input.courses.map(course => [course.id, course]));
     const teachers = new Map(input.teachers.map(teacher => [teacher.id, teacher]));
     const byRoom = new Map(input.rooms.map(room => [room.id, new Map()]));

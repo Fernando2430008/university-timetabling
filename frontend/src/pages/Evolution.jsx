@@ -35,11 +35,13 @@ function RunOptions({ run }) {
 
 function HistoryChart({ data, soft }) {
     const id = soft ? 'soft-chart' : 'hard-chart';
-    const title = soft ? 'Rachas de tres clases' : 'Infracciones duras';
+    const title = soft ? 'Evolución de las infracciones suaves' : 'Infracciones duras';
     const dataKey = soft ? 'validSoft' : 'hard';
+    const provisionalCount = soft ? data.filter(entry => entry.hard > 0).length : 0;
+    const bestLabel = soft ? 'Mejor factible' : 'Mejor';
     return <section className={`panel chart-panel ${soft ? 'soft-chart' : ''}`} aria-labelledby={id}>
         <h2 id={id}>{title}</h2>
-        <p>{soft ? 'Se muestran a partir del primer horario factible.' : 'Compara el mejor candidato y el promedio de la población.'}</p>
+        <p>{soft ? 'Rachas de tres clases seguidas por generación. El promedio usa los horarios factibles.' : 'Compara el mejor candidato y el promedio de la población.'}</p>
         <div className="chart">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <LineChart data={data} margin={{ top: 10, right: 14, left: -17, bottom: 5 }}>
@@ -49,13 +51,20 @@ function HistoryChart({ data, soft }) {
                     <Tooltip labelFormatter={value => 'Generación ' + value}
                         formatter={(value, name) => [Number(value).toLocaleString('es-MX', { maximumFractionDigits: 2 }), name]} />
                     <Line type="linear" dataKey={soft ? 'averageSoft' : 'averageHard'} stroke={soft ? '#9b6a28' : '#667fa9'}
-                        name="Promedio" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-                    <Line type="linear" dataKey={dataKey} stroke={soft ? '#995916' : '#3157b2'} name="Mejor"
-                        strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                        name={soft ? 'Promedio factible' : 'Promedio'} strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                    {provisionalCount > 0 && <Line type="linear" dataKey="provisionalSoft" stroke="#65738b"
+                        name="Mejor con infracciones duras" strokeWidth={2} dot={provisionalCount === 1} isAnimationActive={false} />}
+                    <Line type="linear" dataKey={dataKey} stroke={soft ? '#995916' : '#3157b2'} name={bestLabel}
+                        strokeWidth={2.5} dot={data.length - provisionalCount === 1} isAnimationActive={false} />
                 </LineChart>
             </ResponsiveContainer>
         </div>
-        <div className="chart-caption"><span><i /> Mejor</span><span><i /> Promedio</span><span>Generación</span></div>
+        <div className="chart-caption">
+            <span><i /> {bestLabel}</span>
+            <span><i /> {soft ? 'Promedio factible' : 'Promedio'}</span>
+            {provisionalCount > 0 && <span className="provisional"><i /> Mejor con infracciones duras</span>}
+            <span>Generación</span>
+        </div>
     </section>;
 }
 
@@ -84,7 +93,11 @@ export default function Evolution({ run }) {
     const result = lastAttempt ?? run.active?.result;
     const firstFeasible = run.history.find(entry => entry.hard === 0);
     const last = run.history.at(-1);
-    const data = run.history.map(entry => ({ ...entry, validSoft: entry.hard === 0 ? entry.soft : null }));
+    const data = run.history.map(entry => ({
+        ...entry,
+        validSoft: entry.hard === 0 ? entry.soft : null,
+        provisionalSoft: entry.hard > 0 ? entry.soft : null,
+    }));
     return <>
         <div className="page-heading"><div><h1>Evolución genética</h1><p>Observa cómo cambian los horarios de una generación a la siguiente.</p></div></div>
         {last ? <>
