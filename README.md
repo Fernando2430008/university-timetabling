@@ -24,7 +24,7 @@ La API recibe `POST /api/solve` con `teachers`, `rooms`, `courses` y, opcionalme
 
 ## Caso ITI · enero–abril de 2018
 
-El selector **Cuatrimestres** muestra los diez cuatrimestres en ambos conjuntos de datos. Marca o desmarca cada cuatrimestre para actualizar la selección al instante. La selección se guarda por conjunto de datos. El caso histórico aporta grupos de 1°, 2°, 4°, 5°, 7° y 8°. Los otros cuatrimestres se pueden configurar en Datos propios. La primera visita abre el segundo cuatrimestre, que encabeza la hoja ITI.
+El selector **Cuatrimestres** muestra los diez cuatrimestres en los tres conjuntos de datos. Marca o desmarca cada cuatrimestre para actualizar la selección al instante. La selección se guarda por conjunto de datos. El caso histórico aporta grupos de 1°, 2°, 4°, 5°, 7° y 8°. Los otros cuatrimestres se pueden configurar en Datos propios o Nueva disponibilidad. La primera visita abre el segundo cuatrimestre, que encabeza la hoja ITI.
 
 En el mismo selector se define cuántos grupos se incluyen por cuatrimestre. El caso histórico ofrece los grupos que figuran en el archivo. **Datos propios** admite hasta 99 grupos por cuatrimestre y conserva el límite de 35 alumnos por aula.
 
@@ -32,7 +32,7 @@ En el mismo selector se define cuántos grupos se incluyen por cuatrimestre. El 
 
 **Algoritmo genético** programa 299 sesiones de materias y conserva 64 reservas en la configuración inicial. Cada grupo activo recibe una tutoría semanal sin docente asignado. Se incorpora después de las materias y reservas, primero en un hueco y, si es necesario, al final de la jornada con la salida más temprana. Si esas opciones están agotadas, se busca otra franja libre sin salir del calendario permitido. El horario indica si alguna tutoría quedó pendiente. La población inicial puede aprovechar las sesiones compatibles del horario completo incluido.
 
-En esa misma sección puedes incluir o quitar Inglés por grupo. En el caso histórico puedes editar o restaurar sus franjas reservadas. En **Datos propios** puedes limitar las franjas de Inglés del grupo. El generador respeta también la disponibilidad del docente asignado.
+En **Datos → Inglés y tutoría por grupo** puedes incluir o quitar Inglés. En el caso histórico puedes editar o restaurar sus franjas reservadas. En **Datos propios** y **Nueva disponibilidad** puedes limitar las franjas de Inglés del grupo. El generador respeta también la disponibilidad del docente asignado.
 
 La disponibilidad parte de [Disponibilidad de horarios.docx](Disponibilidad%20de%20horarios.docx) y de las franjas del caso ITI. Para los bloques históricos cuyo docente se desconoce se comprueba la ocupación del grupo. Las aulas históricas son virtuales. La sección **Datos** detalla los criterios.
 
@@ -58,5 +58,3 @@ Las reglas duras comprueban la carga semanal de materias, el máximo diario por 
 node --test backend/genetic.test.mjs
 npm --prefix frontend run build
 ```
-
-El [reporte técnico original](REPORTE_TECNICO.md) describe el sistema de backtracking y su formato de salida.
