@@ -32,7 +32,7 @@ function Workspace() {
             <aside className="workspace-nav">
                 <NavLink className="brand" to="/">
                     <span className="brand-icon"><CalendarDays size={22} /></span>
-                    <span><strong>Horario ITI</strong><small>Planificación académica</small></span>
+                    <span><strong>University Timetabling Problem</strong><small>Planificación académica</small></span>
                 </NavLink>
                 <nav aria-label="Navegación principal">
                     {navigation.map(({ to, label, icon }) => {

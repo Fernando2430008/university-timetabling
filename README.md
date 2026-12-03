@@ -1,4 +1,4 @@
-# Horario ITI
+# University Timetabling Problem
 
 Planificador universitario para Ingeniería en Tecnologías de la Información. Genera horarios con un algoritmo genético y muestra la cuadrícula semanal, el grafo de relaciones, la matriz de adyacencia y el historial de generaciones.
 
