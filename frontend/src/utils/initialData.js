@@ -96,7 +96,7 @@ export const INITIAL_COURSES = CURRICULUM.map(course => ({
 // 8: "13:55 - 14:00 (Receso)", 9: "14:00 - 14:55", 10: "14:55 - 15:50", 11: "15:50 - 16:45",
 // 12: "16:45 - 17:40", 13: "17:40 - 18:00 (Receso)", 14: "18:00 - 18:55", 15: "18:55 - 19:50", 16: "19:50 - 20:45"
 
-const createAvailability = (daySlots) => {
+export const createAvailability = (daySlots) => {
     const availability = {};
     DAYS.forEach(day => {
         availability[day] = {};
@@ -184,10 +184,10 @@ const AVAILABILITY_ALMA_L = createAvailability({
     'Viernes': []
 });
 
-// Juan M. Ornelas: Lun-Mar 14:00 – 16:45, 18:00 – 18:55 (slots 9-11, 14), Mie 14:00 - 14:55 (slot 9), Jue-Vie 14:00 – 17:40 (slots 9-12)
+// Lun-Mar la ventana de 14:00 a 14:45 no cubre la sesión completa de 55 minutos.
 const AVAILABILITY_JUAN_M = createAvailability({
-    'Lunes': [9, 10, 11, 14],
-    'Martes': [9, 10, 11, 14],
+    'Lunes': [14],
+    'Martes': [14],
     'Miércoles': [9],
     'Jueves': [9, 10, 11, 12],
     'Viernes': [9, 10, 11, 12]
@@ -283,13 +283,13 @@ const AVAILABILITY_PA = createAvailability({
     'Viernes': [11]
 });
 
-// Omar Jasso Luna: Lun-Vie 7:00 – 14:55 (slots 0-9)
+// Omar Jasso Luna: Lun-Vie 7:55 – 14:55 (slots 1-9)
 const AVAILABILITY_OMAR = createAvailability({
-    'Lunes': [0, 1, 2, 3, 5, 6, 7, 9],
-    'Martes': [0, 1, 2, 3, 5, 6, 7, 9],
-    'Miércoles': [0, 1, 2, 3, 5, 6, 7, 9],
-    'Jueves': [0, 1, 2, 3, 5, 6, 7, 9],
-    'Viernes': [0, 1, 2, 3, 5, 6, 7, 9]
+    'Lunes': [1, 2, 3, 5, 6, 7, 9],
+    'Martes': [1, 2, 3, 5, 6, 7, 9],
+    'Miércoles': [1, 2, 3, 5, 6, 7, 9],
+    'Jueves': [1, 2, 3, 5, 6, 7, 9],
+    'Viernes': [1, 2, 3, 5, 6, 7, 9]
 });
 
 // Karla E. Vázquez: Lun-Vie 7:55 – 15:50 (slots 1-10)

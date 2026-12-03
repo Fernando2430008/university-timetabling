@@ -13,13 +13,14 @@ export const ACADEMIC_TERMS = Array.from({ length: 10 }, (_, index) => index + 1
 
 export const SOURCE_NOTES = [
     'Matriz ITI aporta la carga y los docentes por grupo. La hoja ITI identifica a los docentes de las filas compartidas y recupera las seis sesiones de Lógica Computacional de ITI 2-1 y las seis de ITI 2-2.',
-    'La disponibilidad se tomó del DOCX y del repositorio. Para Juan M. Ornelas se conservaron los bloques del lunes y martes de 14:55 y 15:50 registrados en Excel. Se excluyó el bloque de 14:00 de esos días porque el DOCX solo cubre hasta las 14:45.',
+    'La disponibilidad parte del DOCX. Para Juan M. Ornelas se conservaron los bloques del lunes y martes de 14:55 y 15:50 registrados en Excel (excluyendo 14:00 porque el DOCX llega a 14:45), y para Omar Jasso Luna se conserva el bloque de 07:00 del grupo ITI 5-2.',
     'La fila 14 de ITI contiene cuatro sesiones de Matemáticas Discretas para ITI 2-3 y cinco de Graficación y Seminario para ITI 7-1. Esos grupos comienzan a las 13:00 en los días indicados.',
     'Inglés, Tutoría, Valores del Ser y Habilidades del Pensamiento tienen franjas en la referencia histórica. Cuando falta el docente de una reserva, se comprueba la ocupación del grupo. En ITI 5-1 se respeta la asignación de Habilidades Organizacionales a Myriam registrada en la hoja ITI.',
     'Cada grupo tiene un aula virtual. El Excel no especifica salones físicos ni matrículas por grupo.',
 ];
 
 const DOUBLE_SESSIONS = new Set([27, 53, 54, 61]);
+const CLASS_SLOTS = Array.from({ length: DAYS.length * HOURS }, (_, slot) => slot).filter(isClassSlot);
 
 export function nameGroup(id, prefix = '') {
     return `${prefix}${Math.floor(id / 100)}-${id % 100}`;
@@ -31,14 +32,28 @@ export function referenceTeachers() {
         const observed = OBSERVED_SLOTS[id];
         if (observed) return { id, name, available_slots: observed, source: 'Horario histórico · ITI' };
         const availability = INITIAL_TEACHERS.find(teacher => teacher.id === id).availability;
-        if (id !== 9) return { id, name, availability, source: 'Disponibilidad del repositorio' };
-        return {
-            id, name,
-            source: 'Repositorio y horario histórico',
-            availability: Object.fromEntries(Object.entries(availability).map(([day, times]) => [
-                day, day === DAYS[0] || day === DAYS[1] ? { ...times, [TIME_SLOTS[9]]: false } : times,
-            ])),
-        };
+        if (id === 9) {
+            return {
+                id, name,
+                source: 'DOCX y horario histórico',
+                availability: Object.fromEntries(Object.entries(availability).map(([day, times]) => [
+                    day,
+                    day === DAYS[0] || day === DAYS[1]
+                        ? { ...times, [TIME_SLOTS[9]]: false, [TIME_SLOTS[10]]: true, [TIME_SLOTS[11]]: true }
+                        : times,
+                ])),
+            };
+        }
+        if (id === 20) {
+            return {
+                id, name,
+                source: 'DOCX y horario histórico',
+                availability: Object.fromEntries(Object.entries(availability).map(([day, times]) => [
+                    day, { ...times, [TIME_SLOTS[0]]: true },
+                ])),
+            };
+        }
+        return { id, name, availability, source: 'Disponibilidad del DOCX' };
     });
 }
 
@@ -53,8 +68,8 @@ export function referenceInstance(terms = REFERENCE_TERMS, groupCounts = {}) {
         return {
             id: group.id, name: nameGroup(group.id, 'ITI '), group_id: group.id, capacity: GROUP_CAPACITY, shift,
             visible_hours: extra.length ? Array.from({ length: 10 }, (_, i) => i + 7) : undefined,
-            available_slots: Array.from({ length: DAYS.length * HOURS }, (_, slot) => slot)
-                .filter(slot => isClassSlot(slot) && ((shift === 'Matutino' ? slot % HOURS < 8 : slot % HOURS > 8) || extra.includes(slot))),
+            available_slots: CLASS_SLOTS.filter(slot => (shift === 'Matutino' ? slot % HOURS < 8 : slot % HOURS > 8) || extra.includes(slot)),
+            tutoring_slots: CLASS_SLOTS,
         };
     });
     const teachers = referenceTeachers();

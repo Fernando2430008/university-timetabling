@@ -1,69 +1,117 @@
 import React from 'react';
-import { DAYS, TIME_SLOTS as HOURS } from '../../../backend/calendar.mjs';
+import { DAYS, HOURS, TIME_SLOTS } from '../../../backend/calendar.mjs';
 
-const AvailabilityGrid = ({ availability, onChange, disabled = false, readOnly = false,
-    allowedSlots, title = 'Horario de Disponibilidad', hint = 'Selecciona las franjas en las que puede impartir clase.' }) => {
+const isClassHourIndex = hourIndex => !TIME_SLOTS[hourIndex].includes('(Receso)');
+
+const AvailabilityGrid = ({
+    availability,
+    onChange,
+    disabled = false,
+    readOnly = false,
+    allowedSlots,
+    title = 'Horario de disponibilidad',
+    hint = 'Selecciona las franjas en las que puede impartir clase.',
+}) => {
+    const isSlotAllowed = (dayIndex, hourIndex) => {
+        if (!isClassHourIndex(hourIndex)) return false;
+        if (allowedSlots == null) return true;
+        return allowedSlots.includes(dayIndex * HOURS + hourIndex);
+    };
+
+    const isSlotSelected = (day, hour) => Boolean(availability?.[day]?.[hour]);
+
+    const selectedCount = DAYS.reduce((sum, day, dayIndex) => (
+        sum + TIME_SLOTS.reduce((inner, hour, hourIndex) => (
+            inner + (isSlotAllowed(dayIndex, hourIndex) && isSlotSelected(day, hour) ? 1 : 0)
+        ), 0)
+    ), 0);
+
     const toggleSlot = (day, hour) => {
-        if (disabled) return;
-
+        if (disabled || readOnly) return;
         onChange({ ...availability, [day]: { ...availability?.[day], [hour]: !availability?.[day]?.[hour] } });
     };
 
-    const isSlotSelected = (day, hour) => {
-        return availability?.[day]?.[hour] || false;
+    const applyPreset = (filterFn) => {
+        if (disabled || readOnly) return;
+        const next = {};
+        DAYS.forEach((day, dayIndex) => {
+            next[day] = {};
+            TIME_SLOTS.forEach((hour, hourIndex) => {
+                if (isSlotAllowed(dayIndex, hourIndex) && filterFn(hourIndex)) {
+                    next[day][hour] = true;
+                }
+            });
+        });
+        onChange(next);
     };
 
     return (
-        <div className="border rounded-lg p-4 bg-gray-50">
-            <div className="text-sm font-medium text-gray-700 mb-3">{title}</div>
-            <div className="overflow-x-auto">
-                <table className="min-w-full border-collapse">
+        <div className="availability-box">
+            <div className="availability-header">
+                <div>
+                    <span className="availability-title">{title}</span>
+                    <span className={`availability-count ${selectedCount === 0 ? 'empty' : ''}`}>
+                        {selectedCount} {selectedCount === 1 ? 'hora' : 'horas'}
+                    </span>
+                </div>
+                {!readOnly && !disabled && (
+                    <div className="availability-presets" role="group" aria-label="Atajos de disponibilidad">
+                        <button type="button" onClick={() => applyPreset(h => h < 8)}>Matutino</button>
+                        <button type="button" onClick={() => applyPreset(h => h > 8)}>Vespertino</button>
+                        <button type="button" onClick={() => applyPreset(() => true)}>Todo</button>
+                        <button type="button" onClick={() => applyPreset(() => false)}>Limpiar</button>
+                    </div>
+                )}
+            </div>
+            <div className="table-scroll">
+                <table className="availability-table">
                     <thead>
                         <tr>
-                            <th className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600 sticky left-0 z-10">Hora</th>
+                            <th>Hora</th>
                             {DAYS.map(day => (
-                                <th key={day} className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600">
-                                    {day.substring(0, 3)}
-                                </th>
+                                <th key={day}>{day.substring(0, 3)}</th>
                             ))}
                         </tr>
                     </thead>
                     <tbody>
-                        {HOURS.map((hour, hourIndex) => {
+                        {TIME_SLOTS.map((hour, hourIndex) => {
                             const isBreak = hour.includes('(Receso)');
                             return (
-                                <tr key={hour} className={isBreak ? 'bg-gray-100' : ''}>
-                                    <td className="border border-gray-300 bg-gray-100 p-2 text-xs font-medium text-gray-600 sticky left-0 z-10">
-                                        {hour}
-                                    </td>
-                                    {DAYS.map((day, dayIndex) => (
-                                        <td key={`${day}-${hour}`} className={`border border-gray-300 p-0 ${isBreak ? 'bg-gray-200' : ''}`}>
-                                            {!isBreak && (readOnly ? (
-                                                <span className={isSlotSelected(day, hour) ? 'availability-slot available' : 'availability-slot'}>
-                                                    {isSlotSelected(day, hour) ? 'Sí' : '—'}
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => toggleSlot(day, hour)}
-                                                    disabled={disabled || (allowedSlots != null && !allowedSlots.includes(dayIndex * HOURS.length + hourIndex))}
-                                                    className={`w-full h-8 transition-colors ${isSlotSelected(day, hour)
-                                                        ? 'bg-green-500 hover:bg-green-600'
-                                                        : 'bg-white hover:bg-gray-100'
-                                                    } disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-60`}
-                                                    aria-label={`${day} ${hour}`}
-                                                    aria-pressed={isSlotSelected(day, hour)}
-                                                />
-                                            ))}
-                                        </td>
-                                    ))}
+                                <tr key={hour} className={isBreak ? 'availability-recess' : undefined}>
+                                    <th>{hour.replace(' (Receso)', '').replace(' - ', '–')}</th>
+                                    {isBreak ? (
+                                        <td colSpan={DAYS.length}>Receso</td>
+                                    ) : DAYS.map((day, dayIndex) => {
+                                        const selected = isSlotSelected(day, hour);
+                                        const allowed = isSlotAllowed(dayIndex, hourIndex);
+                                        return (
+                                            <td key={`${day}-${hour}`}>
+                                                {readOnly ? (
+                                                    <span className={selected ? 'availability-slot available' : 'availability-slot'}>
+                                                        {selected ? 'Sí' : '—'}
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleSlot(day, hour)}
+                                                        disabled={disabled || !allowed}
+                                                        className={`avail-cell ${selected ? 'selected' : ''}`}
+                                                        aria-label={`${day} ${hour}`}
+                                                        aria-pressed={selected}
+                                                    >
+                                                        {selected ? '✓' : ''}
+                                                    </button>
+                                                )}
+                                            </td>
+                                        );
+                                    })}
                                 </tr>
                             );
                         })}
                     </tbody>
                 </table>
             </div>
-            {!readOnly && hint && <p className="mt-2 text-sm">{hint}</p>}
+            {!readOnly && hint && <p className="availability-hint">{hint}</p>}
         </div>
     );
 };

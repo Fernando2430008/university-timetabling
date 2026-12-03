@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 import { ChevronDown, Layers3, Minus, Plus, X } from 'lucide-react';
 import { ACADEMIC_TERMS, REFERENCE_GROUP_COUNTS, REFERENCE_TERMS } from '../utils/instances';
-import { MAX_GROUPS, personalGroupCount } from '../utils/teachingAssignments';
-import { storage } from '../utils/storage';
+import { MAX_GROUPS } from '../utils/teachingAssignments';
 
 export default function TermPicker({ run }) {
     const dialog = useRef(null);
@@ -11,7 +10,6 @@ export default function TermPicker({ run }) {
     }
     const selection = run.terms.length > 3 ? run.terms.length + ' activos' : run.terms.map(term => term + '°').join(', ');
     const reference = run.mode === 'reference';
-    const students = reference ? {} : storage.getStudents();
     return <>
         <button className="term-trigger action secondary" disabled={run.pending} onClick={() => dialog.current.showModal()} aria-haspopup="dialog">
             <Layers3 size={17} /><span>Cuatrimestres {selection && <b>{selection}</b>}</span><ChevronDown size={15} />
@@ -24,7 +22,7 @@ export default function TermPicker({ run }) {
                 {ACADEMIC_TERMS.map(term => {
                     const active = run.terms.includes(term);
                     const max = reference ? REFERENCE_GROUP_COUNTS[term] ?? 0 : MAX_GROUPS;
-                    const defaultCount = reference ? max : Math.min(max, personalGroupCount(students[term]));
+                    const defaultCount = reference ? max : 1;
                     const count = active ? run.groupCounts[term] ?? defaultCount : 0;
                     return <div className="term-tile" data-active={active} key={term}>
                         <button type="button" className="term-toggle" aria-label={`Cuatrimestre ${term}`} aria-pressed={active}

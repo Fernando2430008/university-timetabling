@@ -1,10 +1,8 @@
 import { DAYS, HOURS, SLOT_COUNT, TIME_SLOTS, isClassSlot } from '../../../backend/calendar.mjs';
 import { referenceTeachers } from './instances.js';
 
-// Los ocho grupos con CAI disponen de un tutor sugerido compatible con el turno.
-const historicalTutors = { 101: 25, 203: 11, 401: 16, 501: 20, 502: 21, 503: 6, 701: 27, 802: 22 };
-
 export const isCai = name => /^\s*cai\s*$/i.test(name);
+export const isTutoring = name => isCai(name) || /^\s*tutor[ií]a\s*$/i.test(name);
 export const isEnglish = name => /\bingles\b/i.test(name.normalize('NFD').replace(/\p{M}/gu, ''));
 
 const classSlots = Array.from({ length: SLOT_COUNT }, (_, slot) => slot).filter(isClassSlot);
@@ -47,15 +45,10 @@ function customizeEnglishReservations(fixed, rooms, activities, teachers) {
     return reservations;
 }
 
-export function groupTutor(groupId, activities, reference) {
-    const configured = activities[groupId]?.tutorId;
-    return configured === undefined && reference ? historicalTutors[groupId] ?? null : configured ?? null;
-}
-
 export function withGroupActivities(input, activities = {}, reference = false) {
     const teachers = new Map((reference ? referenceTeachers() : input.teachers).map(teacher => [teacher.id, teacher]));
     const courses = input.courses.flatMap(course => {
-        if (isCai(course.name)) return [];
+        if (course.tutoring || isTutoring(course.name)) return [];
         const config = activities[course.group_id];
         if (!isEnglish(course.name) || !config) return [course];
         if (config.englishEnabled === false) return [];
@@ -64,19 +57,16 @@ export function withGroupActivities(input, activities = {}, reference = false) {
             ? config.englishSlots.filter(slot => course.available_slots.includes(slot)) : config.englishSlots;
         return [{ ...course, available_slots }];
     });
-    const originalFixed = (input.fixed ?? []).filter(block => !isCai(block.name));
+    const originalFixed = (input.fixed ?? []).filter(block => !isTutoring(block.name));
     const fixed = reference && input.rooms.some(room => {
         const config = activities[room.id];
         return config?.englishEnabled === false || config?.englishSlots !== undefined;
     }) ? customizeEnglishReservations(originalFixed, input.rooms, activities, teachers) : originalFixed;
     let nextId = Math.max(0, ...courses.map(course => course.id)) + 1;
     for (const room of input.rooms) {
-        const tutorId = groupTutor(room.id, activities, reference);
-        if (tutorId == null) continue;
-        if (!teachers.has(tutorId)) throw new Error(`El tutor de ${room.name} ya no figura en Profesores. Elige un profesor registrado.`);
         const id = reference ? room.id * 100 + 99 : nextId++;
-        courses.push({ id, name: 'Tutoría', group_id: room.group_id, teacher_id: tutorId,
-            weekly_sessions: 1, max_per_day: 1, students: room.students });
+        courses.push({ id, name: 'Tutoría', group_id: room.group_id, teacher_id: null,
+            weekly_sessions: 1, max_per_day: 1, students: room.students, tutoring: true });
     }
     if (!reference) return { ...input, courses, fixed };
     const used = new Set([...courses, ...fixed].map(entry => entry.teacher_id));

@@ -7,7 +7,7 @@ self.onmessage = ({ data }) => {
         self.postMessage({ type: 'result', result });
     } catch (error) {
         const result = error instanceof TimetableError
-            ? { status: error.status, error: error.message, details: error.details }
+            ? { status: error.status, error: error.message, details: error.details, diagnostics: error.diagnostics }
             : { status: 'error', error: 'La búsqueda falló. Vuelve a ejecutarla.' };
         self.postMessage({ type: 'result', result });
     }

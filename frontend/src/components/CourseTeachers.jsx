@@ -1,9 +1,9 @@
-import { courseTeachers, MAX_GROUPS, personalGroupCount, teacherForGroup, withCourseTeachers } from '../utils/teachingAssignments';
+import { courseTeachers, MAX_GROUPS, teacherForGroup, withCourseTeachers } from '../utils/teachingAssignments';
 
-export default function CourseTeachers({ course, teachers, students, groupCounts, onChange }) {
+export default function CourseTeachers({ course, teachers, groupCounts, onChange }) {
     const selected = courseTeachers(course);
     const term = course.cuatrimestre;
-    const count = term ? Math.min(MAX_GROUPS, personalGroupCount(students[term], groupCounts[term])) : 0;
+    const count = term ? Math.min(MAX_GROUPS, groupCounts[term] ?? 1) : 0;
     const names = new Map(teachers.map(teacher => [teacher.id, teacher.name]));
     return <div className="course-teachers">
         <details>

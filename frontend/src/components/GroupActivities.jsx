@@ -1,37 +1,39 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { nameGroup, referenceInstance, referenceTeachers } from '../utils/instances';
-import { availabilityFromSlots, groupTutor, isCai, isEnglish, slotsFromAvailability } from '../utils/groupActivities';
-import { MAX_GROUPS, personalGroupCount } from '../utils/teachingAssignments';
+import { nameGroup, referenceInstance } from '../utils/instances';
+import { INITIAL_COURSES } from '../utils/initialData';
+import { NEW_AVAILABILITY_SLOTS } from '../utils/newAvailability';
+import { availabilityFromSlots, isTutoring, isEnglish, slotsFromAvailability } from '../utils/groupActivities';
+import { MAX_GROUPS } from '../utils/teachingAssignments';
 import { storage } from '../utils/storage';
 import AvailabilityGrid from './AvailabilityGrid';
 
-export default function GroupActivities({ run }) {
+export default function GroupActivities({ run, initialGroup }) {
     const { hash } = useLocation();
     const { mode, terms, groupCounts, activities, setGroupActivity, pending } = run;
     const reference = mode === 'reference';
+    const nueva = mode === 'nueva';
     const referenceData = reference ? referenceInstance(terms, groupCounts) : null;
-    const students = reference ? {} : storage.getStudents();
     const rooms = reference ? referenceData.rooms.toSorted((a, b) => a.id - b.id) : terms.flatMap(term => {
-        const count = Math.min(MAX_GROUPS, personalGroupCount(students[term], groupCounts[term]));
+        const count = Math.min(MAX_GROUPS, groupCounts[term] ?? 1);
         return Array.from({ length: count }, (_, index) => {
             const id = term * 100 + index + 1;
             return { id, name: nameGroup(id) };
         });
     });
-    const [selected, setSelected] = useState(null);
+    const [selected, setSelected] = useState(initialGroup);
     const room = rooms.find(room => room.id === selected) ?? rooms[0];
     if (!room) return null;
-    const teachers = reference ? referenceTeachers() : storage.getTeachers();
-    const tutor = groupTutor(room.id, activities, reference);
     const config = activities[room.id] ?? {};
     const sourceEnglish = reference ? referenceData.fixed.filter(block => block.room_id === room.id && isEnglish(block.name)) : [];
-    const hasEnglish = reference ? sourceEnglish.length > 0 : storage.getCourses().some(course =>
+    const hasEnglish = reference ? sourceEnglish.length > 0 : (nueva ? INITIAL_COURSES : storage.getCourses()).some(course =>
         Number(course.cuatrimestre) === Math.floor(room.id / 100) && isEnglish(course.name));
     const includeEnglish = hasEnglish && config.englishEnabled !== false;
     const englishSlots = config.englishSlots ?? sourceEnglish.map(block => block.start_slot);
-    const allowedSlots = reference ? room.available_slots.filter(slot => !referenceData.fixed.some(block =>
-        block.room_id === room.id && block.start_slot === slot && !isEnglish(block.name) && !isCai(block.name))) : undefined;
+    const allowedSlots = reference
+        ? room.available_slots.filter(slot => !referenceData.fixed.some(block =>
+            block.room_id === room.id && block.start_slot === slot && !isEnglish(block.name) && !isTutoring(block.name)))
+        : nueva ? NEW_AVAILABILITY_SLOTS : undefined;
     return <details className="panel text-panel group-activities" id="actividades" open={hash === '#actividades' || undefined}>
         <summary>Inglés y tutoría por grupo</summary>
         <div className="activity-fields">
@@ -40,19 +42,8 @@ export default function GroupActivities({ run }) {
                     {rooms.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
                 </select>
             </label>
-            <label className="field-inline">Tutor del grupo
-                <select value={tutor ?? ''} disabled={pending || !teachers.length} onChange={event => {
-                    const id = event.target.value ? Number(event.target.value) : null;
-                    setGroupActivity(room.id, 'tutorId', id === groupTutor(room.id, {}, reference) ? undefined : id);
-                }}>
-                    <option value="">Sin tutoría</option>
-                    {tutor != null && !teachers.some(teacher => teacher.id === tutor) &&
-                        <option value={tutor} disabled>Profesor por actualizar</option>}
-                    {teachers.map(teacher => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}
-                </select>
-            </label>
         </div>
-        <p>Al asignar un profesor, el generador programa una sesión semanal de Tutoría según su disponibilidad.</p>
+        <p>Cada grupo recibe una tutoría semanal automática sin docente asignado.</p>
         <div className="activity-english">
             {hasEnglish ? <>
                 <label className="activity-checkbox">

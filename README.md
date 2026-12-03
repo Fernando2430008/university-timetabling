@@ -20,7 +20,7 @@ npm ci
 npm start
 ```
 
-La API recibe `POST /api/solve` con `teachers`, `rooms`, `courses` y, opcionalmente, `constraints`, `fixed` y `options`. Devuelve `schedule` cuando la auditoría confirma cero infracciones duras. `infeasible` indica que se detectó un faltante en los datos. `search_exhausted` indica que la búsqueda terminó sin encontrar un horario válido dentro de sus parámetros.
+La API recibe `POST /api/solve` con `teachers`, `rooms`, `courses` y, opcionalmente, `constraints`, `fixed` y `options`. `preferEarlyHours: true` activa la preferencia por jornadas tempranas y compactas. Una materia con `tutoring: true` representa una tutoría semanal adicional, que figura en `pendingTutorials` si queda pendiente. La API devuelve `schedule` cuando la auditoría confirma cero infracciones duras. `infeasible` indica que se detectó un faltante en los datos. `search_exhausted` indica que la búsqueda terminó sin encontrar un horario válido dentro de sus parámetros.
 
 ## Caso ITI · enero–abril de 2018
 
@@ -30,7 +30,7 @@ En el mismo selector se define cuántos grupos se incluyen por cuatrimestre. El 
 
 **Original de Excel** muestra los 371 bloques de la hoja ITI en sus franjas registradas y usa la etiqueta Tutoría para los ocho bloques correspondientes, también en la exportación. La fila 14 contiene las sesiones de las 13:00 de ITI 2-3 e ITI 7-1. La vista semanal normaliza la escritura de las horas y marca los recesos.
 
-**Algoritmo genético** programa 299 sesiones de materias y ocho tutorías, y conserva 64 reservas en la configuración inicial. **Datos → Inglés y tutoría por grupo** permite elegir cualquier profesor registrado para impartir una tutoría semanal. Los ocho grupos con tutoría en la referencia incluyen un tutor sugerido que se puede cambiar. El horario completo incluido tiene cero infracciones duras en las reglas comprobables. Al cambiar los grupos o las actividades, la población inicial puede aprovechar las sesiones de ese horario que siguen siendo compatibles.
+**Algoritmo genético** programa 299 sesiones de materias y conserva 64 reservas en la configuración inicial. Cada grupo activo recibe una tutoría semanal sin docente asignado. Se incorpora después de las materias y reservas, primero en un hueco y, si es necesario, al final de la jornada con la salida más temprana. Si esas opciones están agotadas, se busca otra franja libre sin salir del calendario permitido. El horario indica si alguna tutoría quedó pendiente. La población inicial puede aprovechar las sesiones compatibles del horario completo incluido.
 
 En esa misma sección puedes incluir o quitar Inglés por grupo. En el caso histórico puedes editar o restaurar sus franjas reservadas. En **Datos propios** puedes limitar las franjas de Inglés del grupo. El generador respeta también la disponibilidad del docente asignado.
 
@@ -42,13 +42,15 @@ El catálogo de **Datos propios → Datos → Materias** muestra los diez cuatri
 
 En **Datos propios → Datos**, las fichas de profesores muestran las materias de todos los cuatrimestres. Las 58 materias del catálogo predefinido incluyen docente. Raquel está asignada a Estadía TSU y Said P. Martagón a Estadía Ingeniería. Para el plan editable se proponen Juan M. Ornelas en Evaluación de Proyectos de Tecnología y Omar Jasso Luna en Ciencia de Datos.
 
+**Datos propios** parte de las franjas propuestas en **Nueva disponibilidad**. Las fichas predefinidas guardadas con las franjas antiguas se actualizan al abrir el catálogo. Las disponibilidades personalizadas se conservan.
+
 En **Materias** se eligen los docentes y la carga semanal de cada grupo. Si hay varios docentes, se alternan por número de grupo o se asignan manualmente. Un docente puede atender varios grupos en franjas distintas. El campo **Máximo por día** permite limitar las repeticiones de una materia en un grupo. Al dejarlo vacío, las sesiones semanales pueden coincidir en un mismo día, cada una en una franja disponible.
 
 ## Reglas y evolución
 
 El cromosoma guarda una combinación de franja y aula por sesión. La población inicial coloca primero las sesiones con menos opciones. Cada generación aplica selección por torneo, cruce por materia, mutación, reparación y elitismo. El motor compara primero el total de infracciones duras y luego el de rachas docentes.
 
-Las reglas duras comprueban la carga semanal modelada, el máximo diario por materia, la disponibilidad, el turno, los recesos, la capacidad del aula y los traslapes de docente, grupo y aula. La preferencia docente penaliza cada ventana de tres clases seguidas. Un receso interrumpe la ventana.
+Las reglas duras comprueban la carga semanal de materias, el máximo diario por materia, la disponibilidad, el turno, los recesos, la capacidad del aula y los traslapes de docente, grupo y aula. La preferencia docente penaliza cada ventana de tres clases seguidas. Un receso interrumpe la ventana. **Nueva disponibilidad** favorece entradas y salidas más tempranas, con los grupos compactos dentro de la ventana de 07:00 a 17:40.
 
 ## Verificar
 

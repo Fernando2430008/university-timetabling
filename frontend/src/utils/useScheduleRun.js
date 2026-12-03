@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_OPTIONS } from '../../../backend/genetic.mjs';
-import { ACADEMIC_TERMS, REFERENCE_GROUP_COUNTS, REFERENCE_TERMS, personalInstance, referenceInstance } from './instances.js';
+import { auditSchedule, prepareTimetable } from '../../../backend/timetable.mjs';
+import { placeTutorials } from '../../../backend/tutoring.mjs';
+import { ACADEMIC_TERMS, REFERENCE_GROUP_COUNTS, REFERENCE_TERMS, referenceInstance } from './instances.js';
+import { buildScheduleInput } from './scheduleInput.js';
 import { withGroupActivities } from './groupActivities.js';
 import { MAX_GROUPS } from './teachingAssignments.js';
 import referenceResult from './iti2018-result.json';
-import { onPersonalDataChange, storage } from './storage.js';
+import { onPersonalDataChange } from './storage.js';
 
 export function useScheduleRun() {
     const [settings, setSettings] = useState(() => {
@@ -16,12 +19,19 @@ export function useScheduleRun() {
             const selected = Array.isArray(stored) ? ACADEMIC_TERMS.filter(term => stored.includes(term)) : [];
             return selected.length ? selected : [fallback];
         }
+        function restoreEnglish(mode) {
+            return Object.fromEntries(Object.entries(saved?.activities?.[mode] ?? {}).flatMap(([id, entry]) => {
+                const english = Object.entries(entry ?? {}).filter(([key]) => key === 'englishEnabled' || key === 'englishSlots');
+                return english.length ? [[id, Object.fromEntries(english)]] : [];
+            }));
+        }
         return {
-            mode: saved?.mode === 'personal' ? 'personal' : 'reference',
+            mode: ['reference', 'nueva', 'personal'].includes(saved?.mode) ? saved.mode : 'reference',
             edition: saved?.edition === 'generated' ? 'generated' : 'original',
             reference: restore('reference', 2),
+            nueva: restore('nueva', 1),
             personal: restore('personal', 1),
-            groupCounts: Object.fromEntries(['reference', 'personal'].map(mode => [mode,
+            groupCounts: Object.fromEntries(['reference', 'nueva', 'personal'].map(mode => [mode,
                 Object.fromEntries(ACADEMIC_TERMS.flatMap(term => {
                     const count = saved?.groupCounts?.[mode]?.[term];
                     const max = mode === 'reference' ? REFERENCE_GROUP_COUNTS[term] : MAX_GROUPS;
@@ -29,8 +39,9 @@ export function useScheduleRun() {
                 })),
             ])),
             activities: {
-                reference: saved?.activities?.reference ?? {},
-                personal: saved?.activities?.personal ?? {},
+                reference: restoreEnglish('reference'),
+                nueva: restoreEnglish('nueva'),
+                personal: restoreEnglish('personal'),
             },
         };
     });
@@ -54,17 +65,24 @@ export function useScheduleRun() {
     const [progress, setProgress] = useState([]);
     const [attempt, setAttempt] = useState(null);
     const [runs, setRuns] = useState({});
+    const [dataRevision, setDataRevision] = useState(0);
     const missingTerms = mode === 'reference' ? terms.filter(term => !REFERENCE_TERMS.includes(term)) : [];
     const canGenerate = missingTerms.length < terms.length;
-    const fullReference = useMemo(() => mode === 'reference' && activityKey === '{}' && REFERENCE_TERMS.every(term =>
-        terms.includes(term) && (groupCounts[term] ?? REFERENCE_GROUP_COUNTS[term]) === REFERENCE_GROUP_COUNTS[term])
-        ? { input: withGroupActivities(referenceInstance(terms, groupCounts), {}, true), result: referenceResult } : null,
-    [mode, terms, groupCounts, activityKey]);
+    const fullReference = useMemo(() => {
+        if (mode !== 'reference' || activityKey !== '{}' || !REFERENCE_TERMS.every(term =>
+            terms.includes(term) && (groupCounts[term] ?? REFERENCE_GROUP_COUNTS[term]) === REFERENCE_GROUP_COUNTS[term])) return null;
+        const input = withGroupActivities(referenceInstance(terms, groupCounts), {}, true);
+        const model = prepareTimetable(input);
+        const regularSchedule = referenceResult.schedule.filter(entry => model.courses.get(entry.course_id)?.tutoring !== true);
+        const { schedule, pendingTutorials } = placeTutorials(model, regularSchedule);
+        return { input, result: { ...referenceResult, schedule, pendingTutorials, audit: auditSchedule(model, schedule) } };
+    }, [mode, terms, groupCounts, activityKey]);
     const workerRef = useRef(null);
     useEffect(() => () => workerRef.current?.terminate(), []);
     useEffect(() => onPersonalDataChange(() => {
         setRuns(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('personal:'))));
         if (mode === 'personal') {
+            setDataRevision(revision => revision + 1);
             if (workerRef.current) finish(workerRef.current);
             setAttempt(null);
             setProgress([]);
@@ -131,6 +149,7 @@ export function useScheduleRun() {
 
     function selectEdition(value) {
         setSettings(previous => ({ ...previous, edition: value }));
+        if (value === 'original') setAttempt(null);
         if (value === 'generated' && !runs[scope] && !fullReference && canGenerate) run();
     }
 
@@ -140,10 +159,7 @@ export function useScheduleRun() {
         setAttempt(null);
         setProgress([]);
         try {
-            const rawInput = mode === 'reference' ? referenceInstance(terms, groupCounts) : personalInstance(
-                storage.getStudents(), storage.getTeachers(), storage.getCourses(), storage.getConstraints(), terms, groupCounts,
-            );
-            const input = withGroupActivities(rawInput, activities, mode === 'reference');
+            const input = buildScheduleInput(mode, terms, groupCounts, activities);
             if (!input.rooms.length || !input.courses.length) {
                 throw new Error('Registra las materias de los cuatrimestres activos en Datos.');
             }
@@ -152,11 +168,16 @@ export function useScheduleRun() {
             workerRef.current = worker;
             setPending(true);
             const entries = [];
+            let lastFlush = 0;
             worker.onmessage = ({ data }) => {
                 if (workerRef.current !== worker) return;
                 if (data.type === 'progress') {
                     entries.push(data.entry);
-                    if (data.entry.generation % 4 === 0) setProgress([...entries]);
+                    const now = performance.now();
+                    if (now - lastFlush >= 100 || data.entry.generation === parameters.generations) {
+                        lastFlush = now;
+                        setProgress([...entries]);
+                    }
                     return;
                 }
                 finish(worker);
@@ -183,6 +204,6 @@ export function useScheduleRun() {
 
     const active = runs[scope] ?? fullReference;
     const history = pending ? progress : attempt?.history ?? active?.result.history ?? [];
-    return { active, attempt, history, mode, edition, terms, groupCounts, activities, missingTerms, canGenerate, scope, dataScope, options, pending,
+    return { active, attempt, history, mode, edition, terms, groupCounts, activities, missingTerms, canGenerate, scope, dataScope, dataRevision, options, pending,
         cancel, run, selectMode, selectTerms, setGroupCount, setGroupActivity, selectEdition, setOptions };
 }

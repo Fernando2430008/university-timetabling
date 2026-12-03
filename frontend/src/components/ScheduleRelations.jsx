@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
-import { courseRelations, coursesForGroup, describeSession, relatedCourses } from '../utils/scheduleView';
+import { useMemo, useState } from 'react';
+import { allCourseRelations } from '../utils/scheduleView';
+import ScheduleGraph from './ScheduleGraph';
 
 const types = {
     group: 'Grupo o aula',
@@ -14,117 +15,116 @@ function Legend() {
     </div>;
 }
 
-function Matrix({ view, relations }) {
-    const { ids, edges } = relations;
-    return <>
-        <p className="visual-help">La matriz incluye las actividades del grupo y las que comparten docente o aula.</p>
-        <div className="table-scroll matrix-scroll" tabIndex={0} role="region" aria-label="Matriz de adyacencia">
-            <table className="relation-matrix">
-                <thead><tr><th scope="col">Actividad</th>{ids.map((id, i) =>
-                    <th scope="col" key={id} title={view.courses.get(id).name}>
-                        <abbr title={view.courses.get(id).name}>{i + 1}</abbr>
-                    </th>
-                )}</tr></thead>
-                <tbody>{ids.map((id, i) => {
-                    const course = view.courses.get(id);
-                    return <tr key={id}>
-                        <th scope="row"><span className="matrix-key">{i + 1}</span> {course.name}<small>{view.rooms.get(course.group_id)?.name}</small></th>
-                        {ids.map(other => {
-                            const type = edges.get(id).get(other);
-                            const description = type ? types[type] : other === id ? 'Misma materia' : 'Sin relación';
-                            return <td key={other} title={description} aria-label={description}>
-                                <span className={`matrix-cell edge-${type ?? (other === id ? 'self' : 'none')}`} />
-                            </td>;
-                        })}
-                    </tr>;
-                })}</tbody>
-            </table>
-        </div>
-        <Legend />
-    </>;
-}
+function Matrix({ view, room }) {
+    const [scope, setScope] = useState('group');
+    const [hovered, setHovered] = useState(null);
+    const [pinned, setPinned] = useState(null);
 
-function sessionCount(sessions) {
-    return sessions.length + (sessions.length === 1 ? ' sesión' : ' sesiones');
-}
+    const graph = useMemo(
+        () => allCourseRelations(view, scope === 'group' ? room.group_id : null),
+        [view, scope, room.group_id]
+    );
+    const { ids, edges, metrics } = graph;
+    const activeCell = hovered ?? pinned;
 
-function GraphBranch({ view, title, neighbors, onSelect }) {
-    const [expanded, setExpanded] = useState(false);
-    const shown = expanded ? neighbors : neighbors.slice(0, 6);
-    return <section className="graph-branch">
-        <h4>{title}</h4>
-        <ul className="graph-links">
-            {shown.map(({ course, type }) => <li key={course.id} className={"edge-" + type}>
-                <button type="button" className="graph-node" onClick={() => onSelect(course.id)}>
-                    <strong>{course.name}</strong>
-                    <span>{view.rooms.get(course.group_id)?.name} · {sessionCount(view.byCourse.get(course.id))}</span>
-                    <small>{types[type]}</small>
-                </button>
-            </li>)}
-        </ul>
-        {neighbors.length > 6 && <button className="graph-more" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Ver menos' : 'Ver ' + (neighbors.length - 6) + ' más'}
-        </button>}
-    </section>;
-}
-
-function Graph({ view, room }) {
-    const [selected, setSelected] = useState(null);
-    const selectedHeading = useRef(null);
-    const focus = useMemo(() => coursesForGroup(view, room.group_id), [view, room.group_id]);
-    const course = view.courses.get(selected) ?? focus[0];
-    const neighbors = useMemo(() => course ? relatedCourses(view, course) : [], [view, course]);
-    if (!course) return <p className="visual-help">El grupo no tiene actividades en el horario.</p>;
-
-    const same = neighbors.filter(item => item.course.group_id === course.group_id);
-    const other = neighbors.filter(item => item.course.group_id !== course.group_id);
-    const branches = [
-        { title: 'Mismo grupo', neighbors: same },
-        { title: 'Otros grupos', neighbors: other },
-    ].filter(branch => branch.neighbors.length > 0);
-    const choices = new Map([...focus, course, ...neighbors.map(item => item.course)].map(item => [String(item.id), item]));
-    const teacher = course.teacherLabel || view.teachers.get(course.teacher_id)?.name || 'Docente por confirmar';
-    const sessions = view.byCourse.get(course.id);
-
-    function focusCourse(id) {
-        setSelected(id);
-        requestAnimationFrame(() => selectedHeading.current?.focus());
+    if (!ids.length) {
+        return <p className="visual-help">El grupo no tiene actividades en el horario.</p>;
     }
 
-    return <>
-        <div className="graph-intro">
-            <p>Explora las actividades que comparten grupo, aula o docente.</p>
-            <label className="field-inline">Materia o actividad
-                <select className="course-select" value={String(course.id)} onChange={event => setSelected(choices.get(event.target.value).id)}>
-                    {[...choices.values()].map(item => <option key={item.id} value={String(item.id)}>
-                        {item.name}{item.group_id !== room.group_id ? ' · ' + view.rooms.get(item.group_id)?.name : ''}
-                    </option>)}
-                </select>
-            </label>
-        </div>
-        <div className="graph-canvas" role="region" aria-label="Grafo de relaciones entre actividades">
-            <div className="graph-origin">
-                <h3 ref={selectedHeading} tabIndex={-1}>{course.name}</h3>
-                <p>{view.rooms.get(course.group_id)?.name} · {teacher}</p>
-                <details className="graph-sessions" key={course.id}>
-                    <summary>{sessionCount(sessions)}</summary>
-                    <ul>{sessions.toSorted((a, b) => a.slot - b.slot).map(session =>
-                        <li key={session.room_id + ':' + session.slot}>{describeSession(session)}</li>)}</ul>
-                </details>
-            </div>
-            {branches.length ? <div className="graph-branches" data-split={branches.length > 1}>
-                {branches.map(branch => <GraphBranch key={String(course.id) + branch.title} view={view} {...branch} onSelect={focusCourse} />)}
-            </div> : <p className="graph-empty">Esta actividad no comparte recursos con otras del horario.</p>}
-        </div>
-    </>;
-}
+    const activeDetail = activeCell ? (() => {
+        const first = view.courses.get(activeCell.rowId);
+        const second = view.courses.get(activeCell.colId);
+        const type = edges.get(activeCell.rowId)?.get(activeCell.colId);
+        const rel = type ? types[type] : activeCell.rowId === activeCell.colId ? 'Misma materia' : 'Sin relación directa';
+        return `${first?.name} (${view.rooms.get(first?.group_id)?.name}) ↔ ${second?.name} (${view.rooms.get(second?.group_id)?.name}): ${rel}`;
+    })() : 'Pasa el cursor o haz clic en una celda para inspeccionar la relación exacta entre dos materias.';
 
-function GroupMatrix({ view, groupId }) {
-    const relations = useMemo(() => courseRelations(view, groupId), [view, groupId]);
-    return relations.ids.length ? <Matrix view={view} relations={relations} />
-        : <p className="visual-help">El grupo no tiene actividades en el horario.</p>;
+    return (
+        <>
+            <div className="matrix-controls-bar">
+                <p className="visual-help">
+                    Matriz simétrica de adyacencia <math>M[i][j]</math>: indica qué pares de materias comparten grupo, docente o presentan traslape.
+                </p>
+                <div className="segmented" role="group" aria-label="Alcance de la matriz">
+                    <button type="button" aria-pressed={scope === 'group'} onClick={() => { setScope('group'); setPinned(null); }}>
+                        Grupo {room.name}
+                    </button>
+                    <button type="button" aria-pressed={scope === 'all'} onClick={() => { setScope('all'); setPinned(null); }}>
+                        Todos los grupos ({metrics.vertices})
+                    </button>
+                </div>
+            </div>
+
+            <div className="graph-metrics-bar matrix-metrics-bar">
+                <div><span>Nodos |V|</span><strong>{metrics.vertices}</strong></div>
+                <div><span>Aristas |E|</span><strong>{metrics.edges}</strong></div>
+                <div><span>Por grupo</span><strong>{metrics.groupEdges}</strong></div>
+                <div><span>Por docente</span><strong>{metrics.teacherEdges}</strong></div>
+                <div><span>Densidad</span><strong>{metrics.density}%</strong></div>
+                <div className={metrics.conflicts > 0 ? 'metric-bad' : 'metric-good'}>
+                    <span>Traslapes</span><strong>{metrics.conflicts}</strong>
+                </div>
+            </div>
+
+            <div className="matrix-inspector-banner" aria-live="polite">{activeDetail}</div>
+
+            <div className="table-scroll matrix-scroll" tabIndex={0} role="region" aria-label="Matriz de adyacencia">
+                <table className="relation-matrix">
+                    <thead>
+                        <tr>
+                            <th scope="col">Actividad</th>
+                            {ids.map((id, i) => (
+                                <th
+                                    scope="col"
+                                    key={id}
+                                    title={view.courses.get(id).name}
+                                    className={activeCell?.colId === id ? 'matrix-axis-active' : undefined}
+                                >
+                                    <abbr title={view.courses.get(id).name}>{i + 1}</abbr>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {ids.map((id, i) => {
+                            const course = view.courses.get(id);
+                            const rowActive = activeCell?.rowId === id;
+                            return (
+                                <tr key={id} className={rowActive ? 'matrix-row-active' : undefined}>
+                                    <th scope="row" className={rowActive ? 'matrix-axis-active' : undefined}>
+                                        <span className="matrix-key">{i + 1}</span> {course.name}
+                                        <small>{view.rooms.get(course.group_id)?.name}</small>
+                                    </th>
+                                    {ids.map(other => {
+                                        const type = edges.get(id).get(other);
+                                        const description = type ? types[type] : other === id ? 'Misma materia' : 'Sin relación';
+                                        const colActive = activeCell?.colId === other;
+                                        const isCellActive = rowActive && colActive;
+                                        return (
+                                            <td
+                                                key={other}
+                                                title={description}
+                                                aria-label={description}
+                                                className={`${colActive ? 'matrix-col-active' : ''} ${isCellActive ? 'matrix-cell-focused' : ''}`.trim() || undefined}
+                                                onMouseEnter={() => setHovered({ rowId: id, colId: other })}
+                                                onMouseLeave={() => setHovered(null)}
+                                                onClick={() => setPinned({ rowId: id, colId: other })}
+                                            >
+                                                <span className={`matrix-cell edge-${type ?? (other === id ? 'self' : 'none')}`} />
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+            <Legend />
+        </>
+    );
 }
 
 export default function ScheduleRelations({ view, room, mode }) {
-    return mode === 'graph' ? <Graph view={view} room={room} /> : <GroupMatrix view={view} groupId={room.group_id} />;
+    return mode === 'graph' ? <ScheduleGraph view={view} room={room} /> : <Matrix view={view} room={room} />;
 }
