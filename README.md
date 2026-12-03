@@ -2,6 +2,14 @@
 
 Planificador universitario para Ingeniería en Tecnologías de la Información. Genera horarios con un algoritmo genético y muestra la cuadrícula semanal, el grafo de relaciones, la matriz de adyacencia y el historial de generaciones.
 
+## Integrantes 
+
+Fernando Guadalupe Flores Flores - 2430008
+Rodrigo Damián Alvarez Aguilar - 2430570
+Emmanuel Gibran García Cervantes - 2330219
+José Santiago Infante Euresti - 2430026
+Cristian Armando Zurita Cervantes - 2430005
+
 ## Ejecutar
 
 En Windows, abre [run_project.bat](run_project.bat). También puedes iniciar la aplicación con Node.js 22.12 o posterior.
