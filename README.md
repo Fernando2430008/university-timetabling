@@ -8,7 +8,7 @@ Planificador universitario para Ingeniería en Tecnologías de la Información. 
 · Rodrigo Damián Alvarez Aguilar - 2430570\
 · Emmanuel Gibran García Cervantes - 2330219\
 · José Santiago Infante Euresti - 2430026\
-· Cristian Armando Zurita Cervantes - 2430005\
+· Cristian Armando Zurita Cervantes - 2430005
 
 ## Ejecutar
 
