@@ -17,6 +17,29 @@ if errorlevel 1 (
     exit /b 1
 )
 
+set "TIMETABLE_PYTHON=%~dp0.venv\Scripts\python.exe"
+if not exist "%TIMETABLE_PYTHON%" (
+    python -m venv "%~dp0.venv"
+    if errorlevel 1 (
+        echo Instala Python 3.10 o posterior y vuelve a ejecutar este archivo.
+        pause
+        exit /b 1
+    )
+)
+"%TIMETABLE_PYTHON%" -m pip install --disable-pip-version-check -r "%~dp0backend\requirements.txt"
+if errorlevel 1 (
+    pause
+    exit /b 1
+)
+
+if not exist "%~dp0server\node_modules\express" (
+    call npm.cmd --prefix "%~dp0server" ci
+    if errorlevel 1 (
+        pause
+        exit /b 1
+    )
+)
+
 if not exist node_modules\.bin\vite.cmd (
     call npm.cmd ci
     if errorlevel 1 (

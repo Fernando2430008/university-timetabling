@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_OPTIONS } from '../../../backend/genetic.mjs';
+import { DEFAULT_OPTIONS } from '../../../backend/genetic-options.mjs';
+import { requestSchedule } from './requestSchedule.js';
 import { auditSchedule, prepareTimetable } from '../../../backend/timetable.mjs';
 import { placeTutorials } from '../../../backend/tutoring.mjs';
 import { ACADEMIC_TERMS, REFERENCE_GROUP_COUNTS, REFERENCE_TERMS, referenceInstance } from './instances.js';
@@ -77,27 +78,27 @@ export function useScheduleRun() {
         const { schedule, pendingTutorials } = placeTutorials(model, regularSchedule);
         return { input, result: { ...referenceResult, schedule, pendingTutorials, audit: auditSchedule(model, schedule) } };
     }, [mode, terms, groupCounts, activityKey]);
-    const workerRef = useRef(null);
-    useEffect(() => () => workerRef.current?.terminate(), []);
+    const requestRef = useRef(null);
+    useEffect(() => () => requestRef.current?.abort(), []);
     useEffect(() => onPersonalDataChange(() => {
         setRuns(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('personal:'))));
         if (mode === 'personal') {
             setDataRevision(revision => revision + 1);
-            if (workerRef.current) finish(workerRef.current);
+            if (requestRef.current) finish(requestRef.current);
             setAttempt(null);
             setProgress([]);
         }
     }), [mode]);
 
-    function finish(worker) {
-        worker.terminate();
-        workerRef.current = null;
+    function finish(request) {
+        request.abort();
+        requestRef.current = null;
         setPending(false);
     }
 
     function cancel() {
-        if (!workerRef.current) return;
-        finish(workerRef.current);
+        if (!requestRef.current) return;
+        finish(requestRef.current);
         setProgress([]);
         setAttempt({ error: 'Se canceló la búsqueda.' });
     }
@@ -153,51 +154,44 @@ export function useScheduleRun() {
         if (value === 'generated' && !runs[scope] && !fullReference && canGenerate) run();
     }
 
-    function run() {
-        if (workerRef.current || !canGenerate) return;
+    async function run() {
+        if (requestRef.current || !canGenerate) return;
         if (mode === 'reference') setSettings(previous => ({ ...previous, edition: 'generated' }));
         setAttempt(null);
         setProgress([]);
+        let request;
         try {
             const input = buildScheduleInput(mode, terms, groupCounts, activities);
             if (!input.rooms.length || !input.courses.length) {
                 throw new Error('Registra las materias de los cuatrimestres activos en Datos.');
             }
             const parameters = Object.fromEntries(Object.entries(options).map(([key, value]) => [key, Number(value)]));
-            const worker = new Worker(new URL('./genetic-worker.js', import.meta.url), { type: 'module' });
-            workerRef.current = worker;
+            request = new AbortController();
+            requestRef.current = request;
             setPending(true);
             const entries = [];
             let lastFlush = 0;
-            worker.onmessage = ({ data }) => {
-                if (workerRef.current !== worker) return;
-                if (data.type === 'progress') {
-                    entries.push(data.entry);
-                    const now = performance.now();
-                    if (now - lastFlush >= 100 || data.entry.generation === parameters.generations) {
-                        lastFlush = now;
-                        setProgress([...entries]);
-                    }
-                    return;
-                }
-                finish(worker);
-                const result = data.result;
-                if (result.status === 'solved') setRuns(previous => ({ ...previous, [scope]: { input, result } }));
-                else setAttempt(result);
-            };
-            worker.onerror = () => {
-                if (workerRef.current !== worker) return;
-                finish(worker);
-                setAttempt({ error: 'El navegador interrumpió la búsqueda. Vuelve a ejecutarla.' });
-            };
             const selectedRooms = new Set(input.rooms.map(room => room.id));
             const selectedCourses = new Set(input.courses.map(course => course.id));
             const initialSchedule = mode === 'reference'
                 ? referenceResult.schedule.filter(entry => selectedRooms.has(entry.room_id) && selectedCourses.has(entry.course_id))
                 : [];
-            worker.postMessage({ ...input, options: parameters, initialSchedule });
+            const result = await requestSchedule({ ...input, options: parameters, initialSchedule }, request.signal, entry => {
+                if (requestRef.current !== request) return;
+                entries.push(entry);
+                const now = performance.now();
+                if (now - lastFlush >= 100 || entry.generation === parameters.generations) {
+                    lastFlush = now;
+                    setProgress([...entries]);
+                }
+            });
+            if (requestRef.current !== request || request.signal.aborted) return;
+            finish(request);
+            if (result.status === 'solved') setRuns(previous => ({ ...previous, [scope]: { input, result } }));
+            else setAttempt(result);
         } catch (error) {
-            if (workerRef.current) finish(workerRef.current);
+            if (request?.signal.aborted) return;
+            if (request) finish(request);
             setAttempt({ error: error.message });
         }
     }

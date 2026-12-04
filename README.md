@@ -12,19 +12,19 @@ Planificador universitario para Ingeniería en Tecnologías de la Información. 
 
 ## Ejecutar
 
-En Windows, abre [run_project.bat](run_project.bat). También puedes iniciar la aplicación con Node.js 22.12 o posterior.
+Necesitas Node.js 22.12 o posterior y Python 3.10 o posterior. En Windows, [run_project.bat](run_project.bat) prepara un entorno virtual con DEAP e inicia la aplicación. Para el arranque manual, ejecuta desde la raíz con tu entorno de Python activo:
 
 ```sh
-cd frontend
-npm ci
-npm run dev
+python -m pip install -r backend/requirements.txt
+npm --prefix server ci
+npm --prefix frontend ci
+npm --prefix frontend run dev
 ```
 
-Abre la URL que indica Vite. La aplicación ejecuta el algoritmo en un Web Worker. La API local es opcional y usa el mismo motor.
+Abre la URL que indica Vite. Tanto el servidor de desarrollo como la vista previa incluyen la ruta `/api/solve`, que ejecuta el algoritmo en Python con DEAP y transmite el progreso. Puedes seleccionar el intérprete con `TIMETABLE_PYTHON`. Si sirves la compilación estática desde otro servidor, dirige esa ruta a la API:
 
 ```sh
 cd server
-npm ci
 npm start
 ```
 
